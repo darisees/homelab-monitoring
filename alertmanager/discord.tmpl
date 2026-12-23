@@ -1,0 +1,30 @@
+{{ define "discord.judul" -}}
+{{ $a := index .Alerts 0 -}}
+{{ if eq .Status "resolved" }}🟢 {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} masalah sudah pulih{{ end }}
+{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }} {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} masalah bersamaan{{ end }}
+{{- end }}
+{{- end }}
+
+{{/* <t:angka:t> dan <t:angka:R> ditampilkan Discord sebagai jam lokal dan "2 menit yang lalu". */}}
+{{ define "discord.isi" -}}
+{{ $banyak := gt (len .Alerts) 1 -}}
+{{ range .Alerts.Firing -}}
+{{ if $banyak }}**{{ .Annotations.summary }}**
+{{ end }}{{ .Annotations.description }}
+
+**Tingkat:** {{ if eq .Labels.severity "critical" }}Kritis{{ else }}Peringatan{{ end }}
+**Mulai:** <t:{{ .StartsAt.Unix }}:t> (<t:{{ .StartsAt.Unix }}:R>)
+{{ with .Annotations.command }}**Cek dengan:**
+```bash
+{{ . }}
+```
+{{ end }}
+{{ end -}}
+{{ range .Alerts.Resolved -}}
+{{ if $banyak }}**{{ .Annotations.resolved }}**
+{{ end }}**Pulih:** <t:{{ .EndsAt.Unix }}:t>
+**Lama gangguan:** {{ .EndsAt.Sub .StartsAt }}
+
+{{ end -}}
+[Buka dashboard](https://grafana.localhost/d/homelab)
+{{- end }}

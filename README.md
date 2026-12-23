@@ -40,6 +40,8 @@ Simpan `N8N_ENCRYPTION_KEY` dari `.env` di tempat lain yang aman. Tanpa kunci it
 
 Buka https://grafana.localhost, lalu masuk dengan user `admin` dan `GRAFANA_ADMIN_PASSWORD` dari `.env`. Dashboard Homelab langsung tampil. Isinya dibaca dari `grafana/dashboards/homelab.json`, jadi perubahan dilakukan di file itu, bukan lewat tampilan Grafana.
 
+`GRAFANA_ADMIN_PASSWORD` hanya dibaca saat Grafana pertama kali dijalankan. Setelah itu, password diganti di https://grafana.localhost/profile/password.
+
 Angka CPU dan RAM berasal dari Linux di WSL, bukan seluruh Windows. Untuk disk, kapasitas C: dan D: ikut terbaca.
 
 Kalau database sudah ada sebelum monitoring dipasang, buat akun pembaca statistiknya sekali:
@@ -62,7 +64,7 @@ Isi `DISCORD_WEBHOOK_URL` di `.env` dengan webhook channel Discord, lalu jalanka
 | RamHampirPenuh | RAM WSL di atas 90% selama 5 menit |
 | DiskHampirPenuh | Disk di atas 90% selama 10 menit |
 
-Aturannya ada di `prometheus/rules/homelab.yml`. Untuk mencoba, matikan satu layanan, tunggu sekitar 2 menit, lalu nyalakan lagi:
+Aturannya ada di `prometheus/rules/homelab.yml`, dan bentuk pesannya di `alertmanager/discord.tmpl`. Untuk mencoba, matikan satu layanan, tunggu sekitar 2 menit, lalu nyalakan lagi:
 
 ```bash
 docker compose stop n8n-runner
