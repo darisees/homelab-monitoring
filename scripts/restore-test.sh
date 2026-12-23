@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Membuktikan backup bisa dipakai, tanpa menyentuh data asli.
-# Backup baru dipulihkan ke salinan terpisah (project homelab-test), lalu isinya dibandingkan.
+# Proves that a backup works, without touching the original data.
+# A new backup is restored into a separate copy (project homelab-test), then the contents are compared.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,11 +10,11 @@ trap cleanup EXIT
 
 counts() {
   docker compose exec -T postgres sh -c 'psql -At -F " " -U "$POSTGRES_USER" -d "$N8N_DB_NAME"' <<'SQL'
-SELECT 'tabel', count(*) FROM information_schema.tables WHERE table_schema = 'public';
-SELECT 'migrasi', count(*) FROM migrations;
-SELECT 'pengguna', count(*) FROM "user";
-SELECT 'workflow', count(*) FROM workflow_entity;
-SELECT 'kredensial', count(*) FROM credentials_entity;
+SELECT 'tables', count(*) FROM information_schema.tables WHERE table_schema = 'public';
+SELECT 'migrations', count(*) FROM migrations;
+SELECT 'users', count(*) FROM "user";
+SELECT 'workflows', count(*) FROM workflow_entity;
+SELECT 'credentials', count(*) FROM credentials_entity;
 SQL
 }
 
@@ -27,7 +27,7 @@ test_env ./scripts/restore.sh --yes
 after=$(test_env counts)
 
 echo
-echo "Data asli:"; echo "$before"
-echo "Hasil restore:"; echo "$after"
-[ "$before" = "$after" ] || { echo "GAGAL: isinya berbeda" >&2; exit 1; }
-echo "LULUS: isi sama dan n8n menyala dari hasil restore ($((SECONDS - start)) detik)"
+echo "Original data:"; echo "$before"
+echo "Restored data:"; echo "$after"
+[ "$before" = "$after" ] || { echo "FAILED: the contents differ" >&2; exit 1; }
+echo "PASSED: contents match and n8n started from the restored data ($((SECONDS - start)) seconds)"

@@ -1,2 +1,2 @@
-# File ini dijalankan di container Linux, jadi akhir barisnya harus LF.
+# These files run in Linux containers, so line endings must be LF.
 * text=auto eol=lf

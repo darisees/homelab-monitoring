@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Menyiapkan .env dan sertifikat HTTPS lokal. Aman dijalankan ulang:
-# nilai yang sudah ada tidak diganti, hanya variabel baru dari .env.example yang ditambahkan.
+# Prepares .env and a local HTTPS certificate. Safe to run again:
+# existing values are kept, only new variables from .env.example are added.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 
-[ -f .env ] || { : > .env; echo ".env dibuat"; }
+[ -f .env ] || { : > .env; echo ".env created"; }
 
 while IFS= read -r line; do
   name=${line%%=*}
@@ -15,11 +15,11 @@ while IFS= read -r line; do
   esac
   grep -q "^$name=" .env && continue
   printf '%s\n' "$line" >> .env
-  echo ".env: $name ditambahkan"
+  echo ".env: $name added"
 done < .env.example
 
 if [ -f nginx/certs/homelab.crt ] && [ -f nginx/certs/homelab.key ]; then
-  echo "Sertifikat sudah ada, dilewati"
+  echo "Certificate already exists, skipped"
 else
   mkdir -p nginx/certs
   openssl req -x509 -newkey rsa:2048 -nodes -days 397 \
@@ -28,5 +28,5 @@ else
     -addext "subjectAltName=DNS:n8n.localhost,DNS:grafana.localhost,DNS:localhost" \
     -addext "basicConstraints=critical,CA:FALSE" \
     -addext "extendedKeyUsage=serverAuth" 2>/dev/null
-  echo "Sertifikat HTTPS lokal dibuat, berlaku 397 hari"
+  echo "Local HTTPS certificate created, valid for 397 days"
 fi

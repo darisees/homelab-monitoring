@@ -1,30 +1,30 @@
-{{ define "discord.judul" -}}
+{{ define "discord.title" -}}
 {{ $a := index .Alerts 0 -}}
-{{ if eq .Status "resolved" }}🟢 {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} masalah sudah pulih{{ end }}
-{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }} {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} masalah bersamaan{{ end }}
+{{ if eq .Status "resolved" }}🟢 {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} problems resolved{{ end }}
+{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }} {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} problems at once{{ end }}
 {{- end }}
 {{- end }}
 
-{{/* <t:angka:t> dan <t:angka:R> ditampilkan Discord sebagai jam lokal dan "2 menit yang lalu". */}}
-{{ define "discord.isi" -}}
-{{ $banyak := gt (len .Alerts) 1 -}}
+{{/* Discord shows <t:number:t> as local time and <t:number:R> as "2 minutes ago". */}}
+{{ define "discord.message" -}}
+{{ $many := gt (len .Alerts) 1 -}}
 {{ range .Alerts.Firing -}}
-{{ if $banyak }}**{{ .Annotations.summary }}**
+{{ if $many }}**{{ .Annotations.summary }}**
 {{ end }}{{ .Annotations.description }}
 
-**Tingkat:** {{ if eq .Labels.severity "critical" }}Kritis{{ else }}Peringatan{{ end }}
-**Mulai:** <t:{{ .StartsAt.Unix }}:t> (<t:{{ .StartsAt.Unix }}:R>)
-{{ with .Annotations.command }}**Cek dengan:**
+**Severity:** {{ if eq .Labels.severity "critical" }}Critical{{ else }}Warning{{ end }}
+**Started:** <t:{{ .StartsAt.Unix }}:t> (<t:{{ .StartsAt.Unix }}:R>)
+{{ with .Annotations.command }}**Check with:**
 ```bash
 {{ . }}
 ```
 {{ end }}
 {{ end -}}
 {{ range .Alerts.Resolved -}}
-{{ if $banyak }}**{{ .Annotations.resolved }}**
-{{ end }}**Pulih:** <t:{{ .EndsAt.Unix }}:t>
-**Lama gangguan:** {{ .EndsAt.Sub .StartsAt }}
+{{ if $many }}**{{ .Annotations.resolved }}**
+{{ end }}**Resolved:** <t:{{ .EndsAt.Unix }}:t>
+**Duration:** {{ .EndsAt.Sub .StartsAt }}
 
 {{ end -}}
-[Buka dashboard](https://grafana.localhost/d/homelab)
+[Open dashboard](https://grafana.localhost/d/homelab)
 {{- end }}

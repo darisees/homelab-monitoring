@@ -17,7 +17,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "Ringkasan",
+      "title": "Overview",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -30,7 +30,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Container menyala",
+      "title": "Containers running",
       "gridPos": {
         "x": 0,
         "y": 1,
@@ -85,7 +85,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Tidak sehat",
+      "title": "Unhealthy",
       "gridPos": {
         "x": 4,
         "y": 1,
@@ -140,7 +140,7 @@
           "range": false
         }
       ],
-      "description": "Dari healthcheck Docker. Container tanpa healthcheck tidak dihitung."
+      "description": "From Docker health checks. Containers without a health check are not counted."
     },
     {
       "id": 4,
@@ -166,11 +166,11 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "MATI",
+                  "text": "DOWN",
                   "color": "red"
                 },
                 "1": {
-                  "text": "NYALA",
+                  "text": "UP",
                   "color": "#2dd4bf"
                 }
               }
@@ -349,7 +349,7 @@
     {
       "id": 7,
       "type": "stat",
-      "title": "WSL menyala selama",
+      "title": "WSL uptime",
       "gridPos": {
         "x": 20,
         "y": 1,
@@ -406,7 +406,7 @@
     {
       "id": 8,
       "type": "row",
-      "title": "Laptop (Linux di WSL)",
+      "title": "Laptop (Linux in WSL)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -419,7 +419,7 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Pemakaian CPU",
+      "title": "CPU usage",
       "gridPos": {
         "x": 0,
         "y": 6,
@@ -471,12 +471,12 @@
           "legendFormat": "CPU"
         }
       ],
-      "description": "Beban di dalam WSL, bukan seluruh Windows."
+      "description": "Load inside WSL, not Windows as a whole."
     },
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Pemakaian RAM",
+      "title": "RAM usage",
       "gridPos": {
         "x": 8,
         "y": 6,
@@ -523,7 +523,7 @@
             "uid": "prometheus"
           },
           "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
-          "legendFormat": "Terpakai"
+          "legendFormat": "Used"
         },
         {
           "refId": "B",
@@ -532,15 +532,15 @@
             "uid": "prometheus"
           },
           "expr": "node_memory_MemTotal_bytes",
-          "legendFormat": "Batas WSL"
+          "legendFormat": "WSL limit"
         }
       ],
-      "description": "Batasnya mengikuti memory di .wslconfig."
+      "description": "The limit comes from memory in .wslconfig."
     },
     {
       "id": 11,
       "type": "bargauge",
-      "title": "Disk terpakai",
+      "title": "Disk used",
       "gridPos": {
         "x": 16,
         "y": 6,
@@ -629,7 +629,7 @@
     {
       "id": 12,
       "type": "row",
-      "title": "Container",
+      "title": "Containers",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -692,7 +692,7 @@
           "legendFormat": "{{service}}"
         }
       ],
-      "description": "100% berarti satu inti CPU penuh."
+      "description": "100% means one full CPU core."
     },
     {
       "id": 14,
@@ -764,7 +764,7 @@
     {
       "id": 16,
       "type": "timeseries",
-      "title": "Koneksi ke database n8n",
+      "title": "Connections to the n8n database",
       "gridPos": {
         "x": 0,
         "y": 25,
@@ -812,14 +812,14 @@
             "uid": "prometheus"
           },
           "expr": "pg_stat_database_numbackends{datname=\"n8n\"}",
-          "legendFormat": "Koneksi"
+          "legendFormat": "Connections"
         }
       ]
     },
     {
       "id": 17,
       "type": "timeseries",
-      "title": "Transaksi per detik",
+      "title": "Transactions per second",
       "gridPos": {
         "x": 8,
         "y": 25,
@@ -865,7 +865,7 @@
             "uid": "prometheus"
           },
           "expr": "rate(pg_stat_database_xact_commit{datname=\"n8n\"}[1m])",
-          "legendFormat": "Berhasil"
+          "legendFormat": "Committed"
         },
         {
           "refId": "B",
@@ -874,14 +874,14 @@
             "uid": "prometheus"
           },
           "expr": "rate(pg_stat_database_xact_rollback{datname=\"n8n\"}[1m])",
-          "legendFormat": "Dibatalkan"
+          "legendFormat": "Rolled back"
         }
       ]
     },
     {
       "id": 18,
       "type": "timeseries",
-      "title": "Ukuran database n8n",
+      "title": "n8n database size",
       "gridPos": {
         "x": 16,
         "y": 25,
@@ -929,7 +929,7 @@
             "uid": "prometheus"
           },
           "expr": "pg_database_size_bytes{datname=\"n8n\"}",
-          "legendFormat": "Ukuran"
+          "legendFormat": "Size"
         }
       ]
     }

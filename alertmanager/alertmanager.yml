@@ -1,10 +1,10 @@
-# Bentuk pesannya ada di discord.tmpl.
+# The message layout is in discord.tmpl.
 templates:
   - discord.tmpl
 
 route:
   receiver: discord
-  # Alert yang muncul bersamaan digabung jadi satu pesan.
+  # Alerts that fire together are grouped into one message.
   group_by: [alertname]
   group_wait: 15s
   group_interval: 1m
@@ -13,8 +13,8 @@ route:
 receivers:
   - name: discord
     discord_configs:
-      # Isinya dari DISCORD_WEBHOOK_URL di .env, lihat docker-compose.yml.
+      # Comes from DISCORD_WEBHOOK_URL in .env, see docker-compose.yml.
       - webhook_url_file: /run/secrets/discord_webhook
         send_resolved: true
-        title: '{{ template "discord.judul" . }}'
-        message: '{{ template "discord.isi" . }}'
+        title: '{{ template "discord.title" . }}'
+        message: '{{ template "discord.message" . }}'

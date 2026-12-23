@@ -10,20 +10,20 @@ alerting:
     - static_configs:
         - targets: [alertmanager:9093]
 
-# Prometheus mengambil (scrape) metrik dari tiap alamat ini, bukan menunggu dikirimi.
+# Prometheus scrapes metrics from each of these addresses instead of waiting for them to be pushed.
 scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: [localhost:9090]
 
-  # CPU, RAM, disk, dan jaringan
+  # CPU, RAM, and disk
   - job_name: node
     static_configs:
       - targets: [node-exporter:9100]
 
-  # Pemakaian tiap container
+  # Usage per container
   - job_name: cadvisor
-    # Waktu dari cAdvisor diabaikan, supaya container yang mati langsung hilang dari data.
+    # Ignore cAdvisor's timestamps, so a stopped container disappears from the data right away.
     honor_timestamps: false
     static_configs:
       - targets: [cadvisor:8080]

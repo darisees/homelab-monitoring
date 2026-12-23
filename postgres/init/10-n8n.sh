@@ -1,6 +1,6 @@
 #!/bin/sh
-# Hanya jalan sekali, saat volume PostgreSQL masih kosong.
-# n8n mendapat akun sendiri yang bukan superuser.
+# Runs only once, while the PostgreSQL volume is still empty.
+# n8n gets its own account, which is not a superuser.
 set -eu
 
 psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres \

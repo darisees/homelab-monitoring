@@ -1,50 +1,50 @@
 # Homelab Monitoring
 
-Homelab berbasis Docker Compose di laptop: Nginx, n8n, PostgreSQL, backup, Prometheus, Grafana, dan MikroTik.
+A Docker Compose homelab running on a laptop: Nginx, n8n, PostgreSQL, backups, Prometheus, Grafana, and MikroTik.
 
-Rencana dan progres: [papan project](https://github.com/users/darisees/projects/2)
+Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 
-## Yang sudah jalan
+## What is running
 
-| Layanan | Tugas | Akses |
+| Service | Purpose | Access |
 |---|---|---|
-| Nginx | Reverse proxy, satu-satunya pintu masuk | `https://*.localhost` |
-| n8n | Otomatisasi workflow | https://n8n.localhost |
-| n8n runner | Menjalankan kode dari Code node secara terpisah | Internal |
-| PostgreSQL | Database n8n | Internal |
-| Backup | Menyimpan database dan file n8n tiap 24 jam | Internal |
+| Nginx | Reverse proxy, the only entry point | `https://*.localhost` |
+| n8n | Workflow automation | https://n8n.localhost |
+| n8n runner | Runs Code node scripts separately from n8n | Internal |
+| PostgreSQL | Database for n8n | Internal |
+| Backup | Saves the n8n database and files every 24 hours | Internal |
 | Grafana | Dashboard | https://grafana.localhost |
-| Prometheus | Mengumpulkan dan menyimpan metrik selama 15 hari | Internal |
-| node-exporter, cAdvisor, postgres-exporter | Sumber metrik laptop, container, dan PostgreSQL | Internal |
-| Alertmanager | Mengirim alert ke Discord | Internal |
+| Prometheus | Collects metrics and keeps them for 15 days | Internal |
+| node-exporter, cAdvisor, postgres-exporter | Metrics for the laptop, containers, and PostgreSQL | Internal |
+| Alertmanager | Sends alerts to Discord | Internal |
 
-- Port 80 dan 443 hanya terbuka di `127.0.0.1`, jadi tidak bisa dibuka dari perangkat lain.
-- PostgreSQL ada di jaringan internal. n8n memakai akun yang bukan superuser, dan postgres-exporter memakai akun yang hanya bisa membaca statistik.
-- Prometheus tidak punya login, jadi hanya bisa dijangkau dari jaringan monitoring.
-- Rahasia ada di `.env`, yang tidak ikut ter-commit.
+- Ports 80 and 443 are only open on `127.0.0.1`, so other devices cannot reach them.
+- PostgreSQL is on an internal network. n8n uses an account that is not a superuser, and postgres-exporter uses an account that can only read statistics.
+- Prometheus has no login, so it is only reachable from the monitoring network.
+- Secrets live in `.env`, which is never committed.
 
-## Menjalankan
+## Getting started
 
-Butuh Docker Engine dan Docker Compose. Di Windows, jalankan dari dalam WSL 2.
+You need Docker Engine and Docker Compose. On Windows, run everything inside WSL 2.
 
 ```bash
 bash scripts/setup.sh
 docker compose up -d --wait
 ```
 
-`setup.sh` membuat `.env` dengan rahasia acak (atau menambahkan variabel yang belum ada) dan sertifikat HTTPS lokal. Browser akan memperingatkan soal sertifikat ini karena dibuat sendiri, bukan oleh lembaga resmi.
+`setup.sh` creates `.env` with random secrets (or adds any variables that are missing) and a local HTTPS certificate. Your browser will warn about the certificate because it is self-signed.
 
-Simpan `N8N_ENCRYPTION_KEY` dari `.env` di tempat lain yang aman. Tanpa kunci itu, kredensial yang tersimpan di n8n tidak bisa dibuka lagi.
+Keep a copy of `N8N_ENCRYPTION_KEY` from `.env` somewhere safe. Without that key, credentials stored in n8n cannot be decrypted.
 
 ## Monitoring
 
-Buka https://grafana.localhost, lalu masuk dengan user `admin` dan `GRAFANA_ADMIN_PASSWORD` dari `.env`. Dashboard Homelab langsung tampil. Isinya dibaca dari `grafana/dashboards/homelab.json`, jadi perubahan dilakukan di file itu, bukan lewat tampilan Grafana.
+Open https://grafana.localhost and sign in as `admin` with the `GRAFANA_ADMIN_PASSWORD` from `.env`. The Homelab dashboard opens right away. It is loaded from `grafana/dashboards/homelab.json`, so change that file instead of editing the dashboard in Grafana.
 
-`GRAFANA_ADMIN_PASSWORD` hanya dibaca saat Grafana pertama kali dijalankan. Setelah itu, password diganti di https://grafana.localhost/profile/password.
+`GRAFANA_ADMIN_PASSWORD` is only read the first time Grafana starts. After that, change the password at https://grafana.localhost/profile/password.
 
-Angka CPU dan RAM berasal dari Linux di WSL, bukan seluruh Windows. Untuk disk, kapasitas C: dan D: ikut terbaca.
+CPU and RAM figures come from Linux inside WSL, not from Windows as a whole. Disk usage also covers the Windows C: and D: drives.
 
-Kalau database sudah ada sebelum monitoring dipasang, buat akun pembaca statistiknya sekali:
+If the database already existed before monitoring was added, create the statistics account once:
 
 ```bash
 bash scripts/setup.sh
@@ -52,39 +52,39 @@ docker compose up -d --wait
 docker compose exec postgres sh /docker-entrypoint-initdb.d/20-monitoring.sh
 ```
 
-## Alert ke Discord
+## Discord alerts
 
-Isi `DISCORD_WEBHOOK_URL` di `.env` dengan webhook channel Discord, lalu jalankan `docker compose up -d --wait`.
+Set `DISCORD_WEBHOOK_URL` in `.env` to the webhook of a Discord channel, then run `docker compose up -d --wait`.
 
-| Alert | Muncul saat |
+| Alert | Fires when |
 |---|---|
-| ContainerMati | Sebuah container hilang lebih dari 1 menit |
-| ContainerTidakSehat | Healthcheck gagal lebih dari 3 menit, termasuk saat backup terakhir terlalu lama |
-| SumberMetrikMati | Prometheus tidak bisa mengambil metrik lebih dari 2 menit |
-| RamHampirPenuh | RAM WSL di atas 90% selama 5 menit |
-| DiskHampirPenuh | Disk di atas 90% selama 10 menit |
+| ContainerDown | A container has been gone for more than 1 minute |
+| ContainerUnhealthy | A health check has failed for more than 3 minutes, including when the last backup is too old |
+| MetricsSourceDown | Prometheus has not been able to collect metrics for more than 2 minutes |
+| HighMemoryUsage | WSL memory has been above 90% for 5 minutes |
+| DiskAlmostFull | A disk has been above 90% for 10 minutes |
 
-Aturannya ada di `prometheus/rules/homelab.yml`, dan bentuk pesannya di `alertmanager/discord.tmpl`. Untuk mencoba, matikan satu layanan, tunggu sekitar 2 menit, lalu nyalakan lagi:
+The rules are in `prometheus/rules/homelab.yml` and the message layout is in `alertmanager/discord.tmpl`. To try it out, stop a service, wait about 2 minutes, then start it again:
 
 ```bash
 docker compose stop n8n-runner
 docker compose start n8n-runner
 ```
 
-Alert dikirim dari laptop ini juga. Kalau laptop, Prometheus, atau Alertmanager mati, tidak ada pesan yang terkirim.
+Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanager is down, no message goes out.
 
-## Backup dan restore
+## Backup and restore
 
-Container `backup` memeriksa tiap jam dan membuat backup baru kalau yang terakhir sudah lebih dari 24 jam. Cara ini dipakai karena laptop tidak selalu menyala, jadi jadwal jam tetap bisa terlewat. Hasilnya ada di `backups/`, dan 7 backup terbaru disimpan.
+The `backup` container checks every hour and makes a new backup if the last one is more than 24 hours old. A laptop is not always on, so a fixed schedule could be missed. Backups are stored in `backups/`, and the 7 most recent are kept.
 
 ```bash
-docker compose exec backup backup.sh once   # backup sekarang
-./scripts/restore-test.sh                   # uji backup di salinan terpisah
-./scripts/restore.sh                        # kembalikan backup terbaru, data sekarang diganti
+docker compose exec backup backup.sh once   # back up now
+./scripts/restore-test.sh                   # test a backup in a separate copy
+./scripts/restore.sh                        # restore the latest backup, replacing current data
 ```
 
-`restore-test.sh` membuat backup baru, memulihkannya ke salinan terpisah, menyalakan n8n dari hasilnya, lalu membandingkan jumlah data dengan aslinya. Data asli tidak disentuh.
+`restore-test.sh` makes a new backup, restores it into a separate copy, starts n8n from the result, and compares the row counts with the original. The original data is not touched.
 
-Kunci enkripsi n8n sengaja tidak ikut di backup. Restore di komputer lain butuh `N8N_ENCRYPTION_KEY` yang sama di `.env`.
+The n8n encryption key is left out of the backups on purpose. Restoring on another computer needs the same `N8N_ENCRYPTION_KEY` in `.env`.
 
-Backup masih berada di laptop yang sama, jadi belum melindungi dari kerusakan disk.
+Backups are stored on the same laptop, so they do not protect against disk failure yet.
