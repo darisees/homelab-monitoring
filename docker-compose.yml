@@ -67,6 +67,35 @@ services:
       n8n:
         condition: service_healthy
 
+  # Menyimpan database dan file n8n ke folder backups/.
+  backup:
+    image: postgres:${POSTGRES_VERSION}
+    restart: unless-stopped
+    user: "1000:1000"
+    entrypoint: ["/usr/local/bin/backup.sh"]
+    environment:
+      TZ: ${TZ}
+      PGHOST: postgres
+      PGDATABASE: ${N8N_DB_NAME}
+      PGUSER: ${N8N_DB_USER}
+      PGPASSWORD: ${N8N_DB_PASSWORD}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+    volumes:
+      - ./backup/backup.sh:/usr/local/bin/backup.sh:ro
+      - ./backups:/backups
+      - n8n_data:/n8n:ro
+    networks: [database]
+    depends_on:
+      n8n:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/backup.sh", "check"]
+      interval: 5m
+      timeout: 10s
+      start_period: 2m
+      start_interval: 5s
+
   # Satu-satunya pintu masuk. 127.0.0.1 berarti hanya bisa dibuka dari laptop ini.
   nginx:
     image: nginx:${NGINX_VERSION}
