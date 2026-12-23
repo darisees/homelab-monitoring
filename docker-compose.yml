@@ -3,7 +3,7 @@ name: homelab
 services:
   postgres:
     image: postgres:${POSTGRES_VERSION}
-    restart: unless-stopped
+    restart: always
     environment:
       TZ: ${TZ}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -26,7 +26,7 @@ services:
 
   n8n:
     image: n8nio/n8n:${N8N_VERSION}
-    restart: unless-stopped
+    restart: always
     environment:
       TZ: ${TZ}
       GENERIC_TIMEZONE: ${TZ}
@@ -60,7 +60,7 @@ services:
   # Runs Code node scripts separately, without database access.
   n8n-runner:
     image: n8nio/runners:${N8N_VERSION}
-    restart: unless-stopped
+    restart: always
     environment:
       N8N_RUNNERS_AUTH_TOKEN: ${N8N_RUNNERS_AUTH_TOKEN}
       N8N_RUNNERS_TASK_BROKER_URI: http://n8n:5679
@@ -72,7 +72,7 @@ services:
   # Saves the n8n database and files to backups/.
   backup:
     image: postgres:${POSTGRES_VERSION}
-    restart: unless-stopped
+    restart: always
     user: "1000:1000"
     entrypoint: ["/usr/local/bin/backup.sh"]
     environment:
@@ -101,7 +101,7 @@ services:
   # Collects and stores metrics. It has no login, so it is only reachable through Grafana.
   prometheus:
     image: prom/prometheus:${PROMETHEUS_VERSION}
-    restart: unless-stopped
+    restart: always
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
@@ -119,7 +119,7 @@ services:
   # Sends alerts from Prometheus to Discord.
   alertmanager:
     image: prom/alertmanager:${ALERTMANAGER_VERSION}
-    restart: unless-stopped
+    restart: always
     environment:
       TZ: ${TZ}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL}
@@ -148,7 +148,7 @@ services:
   # Linux metrics from WSL, plus usage of the Windows C: and D: drives.
   node-exporter:
     image: prom/node-exporter:${NODE_EXPORTER_VERSION}
-    restart: unless-stopped
+    restart: always
     command:
       - --path.rootfs=/host
       # From inside a container, only this container's own network is visible.
@@ -165,7 +165,7 @@ services:
   # CPU, RAM, and status of each container.
   cadvisor:
     image: ghcr.io/google/cadvisor:${CADVISOR_VERSION}
-    restart: unless-stopped
+    restart: always
     command:
       - --docker_only=true
       - --housekeeping_interval=15s
@@ -181,7 +181,7 @@ services:
 
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION}
-    restart: unless-stopped
+    restart: always
     environment:
       DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
       DATA_SOURCE_USER: monitor
@@ -193,7 +193,7 @@ services:
 
   grafana:
     image: grafana/grafana:${GRAFANA_VERSION}
-    restart: unless-stopped
+    restart: always
     environment:
       TZ: ${TZ}
       GF_SERVER_ROOT_URL: https://grafana.localhost/
@@ -223,7 +223,7 @@ services:
   # The only entry point. 127.0.0.1 means it is only reachable from this laptop.
   nginx:
     image: nginx:${NGINX_VERSION}
-    restart: unless-stopped
+    restart: always
     environment:
       TZ: ${TZ}
     ports:

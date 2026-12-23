@@ -36,6 +36,38 @@ docker compose up -d --wait
 
 Keep a copy of `N8N_ENCRYPTION_KEY` from `.env` somewhere safe. Without that key, credentials stored in n8n cannot be decrypted.
 
+## Running on Windows
+
+WSL shuts down when it is idle, which also stops the containers. These settings in `%USERPROFILE%\.wslconfig` keep it running and limit its memory. Run `wsl --shutdown` once to apply them.
+
+```ini
+[general]
+instanceIdleTimeout=-1
+
+[wsl2]
+memory=4GB
+vmIdleTimeout=-1
+```
+
+Two optional Task Scheduler tasks, both run in PowerShell from the project folder. The first starts WSL when you sign in, and Docker then starts the containers:
+
+```powershell
+$login = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0
+$start = New-ScheduledTaskAction -Execute conhost.exe -Argument '--headless wsl.exe -d Ubuntu --exec /bin/true'
+Register-ScheduledTask 'Homelab - start WSL' -Action $start -Trigger $login -Settings $settings
+```
+
+The second pauses the homelab while a game is running and resumes it 5 minutes after the game is closed. Change the folders to match your games:
+
+```powershell
+$script = "$PWD\windows\pause-for-games.ps1"
+$watch = New-ScheduledTaskAction -Execute conhost.exe -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`" -GameFolders `"D:\SteamLibrary\steamapps\common;D:\Games`""
+Register-ScheduledTask 'Homelab - pause for games' -Action $watch -Trigger $login -Settings $settings
+```
+
+Pausing shuts down all of WSL, so anything else open in Ubuntu is closed too.
+
 ## Monitoring
 
 Open https://grafana.localhost and sign in as `admin` with the `GRAFANA_ADMIN_PASSWORD` from `.env`. The Homelab dashboard opens right away. It is loaded from `grafana/dashboards/homelab.json`, so change that file instead of editing the dashboard in Grafana.
