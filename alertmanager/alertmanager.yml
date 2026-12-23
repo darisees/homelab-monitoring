@@ -12,9 +12,12 @@ route:
 
 receivers:
   - name: discord
-    discord_configs:
+    # The generic webhook is used instead of discord_configs, which cannot show columns.
+    webhook_configs:
       # Comes from DISCORD_WEBHOOK_URL in .env, see docker-compose.yml.
-      - webhook_url_file: /run/secrets/discord_webhook
+      - url_file: /run/secrets/discord_webhook
         send_resolved: true
-        title: '{{ template "discord.title" . }}'
-        message: '{{ template "discord.message" . }}'
+        # Discord allows 10 cards in one message.
+        max_alerts: 10
+        payload:
+          embeds: '{{ template "discord.embeds" . }}'
