@@ -45,7 +45,8 @@ services:
       N8N_RUNNERS_BROKER_LISTEN_ADDRESS: 0.0.0.0
     volumes:
       - n8n_data:/home/node/.n8n
-    networks: [proxy, database, runners]
+    # monitoring: lets workflows read metrics from http://prometheus:9090.
+    networks: [proxy, database, runners, monitoring]
     depends_on:
       postgres:
         condition: service_healthy

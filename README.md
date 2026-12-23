@@ -20,7 +20,7 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 
 - Ports 80 and 443 are only open on `127.0.0.1`, so other devices cannot reach them.
 - PostgreSQL is on an internal network. n8n uses an account that is not a superuser, and postgres-exporter uses an account that can only read statistics.
-- Prometheus has no login, so it is only reachable from the monitoring network.
+- Prometheus has no login, so it is only reachable from the monitoring network. n8n is on that network too, so workflows can read metrics from `http://prometheus:9090`.
 - Secrets live in `.env`, which is never committed.
 
 ## Getting started
