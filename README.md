@@ -13,9 +13,13 @@ Rencana dan progres: [papan project](https://github.com/users/darisees/projects/
 | n8n runner | Menjalankan kode dari Code node secara terpisah | Internal |
 | PostgreSQL | Database n8n | Internal |
 | Backup | Menyimpan database dan file n8n tiap 24 jam | Internal |
+| Grafana | Dashboard | https://grafana.localhost |
+| Prometheus | Mengumpulkan dan menyimpan metrik selama 15 hari | Internal |
+| node-exporter, cAdvisor, postgres-exporter | Sumber metrik laptop, container, dan PostgreSQL | Internal |
 
 - Port 80 dan 443 hanya terbuka di `127.0.0.1`, jadi tidak bisa dibuka dari perangkat lain.
-- PostgreSQL ada di jaringan internal. Hanya n8n yang tersambung ke sana, dengan akun yang bukan superuser.
+- PostgreSQL ada di jaringan internal. n8n memakai akun yang bukan superuser, dan postgres-exporter memakai akun yang hanya bisa membaca statistik.
+- Prometheus tidak punya login, jadi hanya bisa dijangkau dari jaringan monitoring.
 - Rahasia ada di `.env`, yang tidak ikut ter-commit.
 
 ## Menjalankan
@@ -27,9 +31,23 @@ bash scripts/setup.sh
 docker compose up -d --wait
 ```
 
-`setup.sh` membuat `.env` dengan rahasia acak dan sertifikat HTTPS lokal. Browser akan memperingatkan soal sertifikat ini karena dibuat sendiri, bukan oleh lembaga resmi.
+`setup.sh` membuat `.env` dengan rahasia acak (atau menambahkan variabel yang belum ada) dan sertifikat HTTPS lokal. Browser akan memperingatkan soal sertifikat ini karena dibuat sendiri, bukan oleh lembaga resmi.
 
 Simpan `N8N_ENCRYPTION_KEY` dari `.env` di tempat lain yang aman. Tanpa kunci itu, kredensial yang tersimpan di n8n tidak bisa dibuka lagi.
+
+## Monitoring
+
+Buka https://grafana.localhost, lalu masuk dengan user `admin` dan `GRAFANA_ADMIN_PASSWORD` dari `.env`. Dashboard Homelab langsung tampil. Isinya dibaca dari `grafana/dashboards/homelab.json`, jadi perubahan dilakukan di file itu, bukan lewat tampilan Grafana.
+
+Angka CPU dan RAM berasal dari Linux di WSL, bukan seluruh Windows. Untuk disk, kapasitas C: dan D: ikut terbaca.
+
+Kalau database sudah ada sebelum monitoring dipasang, buat akun pembaca statistiknya sekali:
+
+```bash
+bash scripts/setup.sh
+docker compose up -d --wait
+docker compose exec postgres sh /docker-entrypoint-initdb.d/20-monitoring.sh
+```
 
 ## Backup dan restore
 

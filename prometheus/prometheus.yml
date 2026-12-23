@@ -1,0 +1,32 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Prometheus mengambil (scrape) metrik dari tiap alamat ini, bukan menunggu dikirimi.
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
+
+  # CPU, RAM, disk, dan jaringan
+  - job_name: node
+    static_configs:
+      - targets: [node-exporter:9100]
+
+  # Pemakaian tiap container
+  - job_name: cadvisor
+    # Waktu dari cAdvisor diabaikan, supaya container yang mati langsung hilang dari data.
+    honor_timestamps: false
+    static_configs:
+      - targets: [cadvisor:8080]
+    metric_relabel_configs:
+      - source_labels: [container_label_com_docker_compose_project]
+        target_label: project
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: service
+      - regex: container_label_.*|id
+        action: labeldrop
+
+  - job_name: postgres
+    static_configs:
+      - targets: [postgres-exporter:9187]
