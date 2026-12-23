@@ -1,37 +1,37 @@
-{{ define "discord.title" -}}
-{{ $a := index .Alerts 0 -}}
-{{ if eq .Status "resolved" }}🟢  {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} problems resolved{{ end }}
-{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }}  {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} problems at once{{ end }}
-{{- end }}
-{{- end }}
-
-{{/* Times use the container time zone (TZ in .env). Discord shows <t:number:R> as "2 minutes ago". */}}
-{{ define "discord.message" -}}
-{{ $many := gt (len .Alerts) 1 -}}
-{{ range .Alerts.Firing -}}
-{{ if $many }}### {{ .Annotations.summary }}
-{{ end }}{{ .Annotations.description }}
-
-**Severity**
-{{ if eq .Labels.severity "critical" }}Critical{{ else }}Warning{{ end }}
-
-**Started**
-{{ .StartsAt.Local.Format "15:04 MST" }}, <t:{{ .StartsAt.Unix }}:R>
-{{ with .Annotations.command }}
-**Check with**
-```bash
-{{ . }}
-```
-{{ end }}
+{{/*
+Builds one Discord embed (card) per alert, as JSON.
+$gap adds invisible width, because Discord has no setting for the space between columns.
+$blank is an empty line that Discord does not trim.
+Times use the container time zone (TZ in .env).
+*/}}
+{{ define "discord.embeds" -}}
+{{ $gap := "\u2003\u2003\u2003\u200b" -}}
+{{ $blank := "\u200b" -}}
+{{ $time := "15:04 MST" -}}
+{{ $link := dict "name" $blank "value" "[Open dashboard](https://grafana.localhost/d/homelab)" -}}
+{{ $footer := dict "text" (printf "Homelab Monitoring • %s" (now.Local.Format $time)) -}}
+{{ $embeds := list -}}
+{{ range .Alerts -}}
+  {{ $started := .StartsAt.Local.Format $time -}}
+  {{ if eq .Status "resolved" -}}
+    {{ $fields := list
+      (dict "name" (print "Down from" $gap) "value" (print $started $gap) "inline" true)
+      (dict "name" (print "Until" $gap) "value" (print (.EndsAt.Local.Format $time) $gap) "inline" true)
+      (dict "name" (print "Duration" $gap) "value" (print (humanizeDuration (.EndsAt.Sub .StartsAt).Seconds) $gap) "inline" true)
+      $link -}}
+    {{ $embeds = append $embeds (dict "title" .Annotations.resolved "description" (print "The problem is solved. No action needed.\n" $blank) "color" 3066993 "fields" $fields "footer" $footer) -}}
+  {{ else -}}
+    {{ $severity := "Warning" }}{{ $color := 16096779 -}}
+    {{ if eq .Labels.severity "critical" }}{{ $severity = "Critical" }}{{ $color = 15022157 }}{{ end -}}
+    {{ $fields := list
+      (dict "name" (print "Severity" $gap) "value" (print $severity $gap) "inline" true)
+      (dict "name" (print "Started" $gap) "value" (print $started $gap) "inline" true)
+      (dict "name" (print "Since" $gap) "value" (printf "<t:%d:R>%s" .StartsAt.Unix $gap) "inline" true) -}}
+    {{ with .Annotations.command -}}
+      {{ $fields = append $fields (dict "name" "Check with" "value" (printf "```bash\n%s\n```" .)) -}}
+    {{ end -}}
+    {{ $embeds = append $embeds (dict "title" .Annotations.summary "description" (print .Annotations.description "\n" $blank) "color" $color "fields" (append $fields $link) "footer" $footer) -}}
+  {{ end -}}
 {{ end -}}
-{{ range .Alerts.Resolved -}}
-{{ if $many }}### {{ .Annotations.resolved }}
-{{ end }}**Down from**
-{{ .StartsAt.Local.Format "15:04 MST" }} to {{ .EndsAt.Local.Format "15:04 MST" }}
-
-**Duration**
-{{ .EndsAt.Sub .StartsAt }}
-
-{{ end -}}
-[Open dashboard](https://grafana.localhost/d/homelab)
+{{ toJson $embeds }}
 {{- end }}
