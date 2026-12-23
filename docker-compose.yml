@@ -12,7 +12,7 @@ services:
       N8N_DB_USER: ${N8N_DB_USER}
       N8N_DB_PASSWORD: ${N8N_DB_PASSWORD}
       MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD}
-      # Lokasi bawaan berubah sejak PostgreSQL 18, jadi ditulis eksplisit.
+      # The default location changed in PostgreSQL 18, so it is set explicitly.
       PGDATA: /var/lib/postgresql/data
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -56,7 +56,7 @@ services:
       retries: 12
       start_period: 60s
 
-  # Menjalankan kode dari Code node secara terpisah, tanpa akses ke database.
+  # Runs Code node scripts separately, without database access.
   n8n-runner:
     image: n8nio/runners:${N8N_VERSION}
     restart: unless-stopped
@@ -68,7 +68,7 @@ services:
       n8n:
         condition: service_healthy
 
-  # Menyimpan database dan file n8n ke folder backups/.
+  # Saves the n8n database and files to backups/.
   backup:
     image: postgres:${POSTGRES_VERSION}
     restart: unless-stopped
@@ -97,7 +97,7 @@ services:
       start_period: 2m
       start_interval: 5s
 
-  # Mengumpulkan dan menyimpan metrik. Tidak punya login, jadi hanya bisa dibuka lewat Grafana.
+  # Collects and stores metrics. It has no login, so it is only reachable through Grafana.
   prometheus:
     image: prom/prometheus:${PROMETHEUS_VERSION}
     restart: unless-stopped
@@ -115,15 +115,15 @@ services:
       timeout: 5s
       retries: 6
 
-  # Mengirim alert dari Prometheus ke Discord.
+  # Sends alerts from Prometheus to Discord.
   alertmanager:
     image: prom/alertmanager:${ALERTMANAGER_VERSION}
     restart: unless-stopped
     environment:
       TZ: ${TZ}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL}
-    # Alertmanager hanya bisa membaca webhook dari file. File itu ditulis ke memori (tmpfs), bukan disk.
-    # Fitur secrets Compose tidak dipakai karena container tidak dibuat ulang saat isi .env berubah.
+    # The webhook is passed to Alertmanager as a file, written to memory (tmpfs) instead of disk.
+    # Compose secrets are not used because the container is not recreated when .env changes.
     entrypoint:
       - sh
       - -c
@@ -144,24 +144,24 @@ services:
       timeout: 5s
       retries: 6
 
-  # Metrik Linux di WSL, ditambah kapasitas disk C: dan D: milik Windows.
+  # Linux metrics from WSL, plus usage of the Windows C: and D: drives.
   node-exporter:
     image: prom/node-exporter:${NODE_EXPORTER_VERSION}
     restart: unless-stopped
     command:
       - --path.rootfs=/host
-      # Dari dalam container, yang terbaca hanya jaringan container ini sendiri.
+      # From inside a container, only this container's own network is visible.
       - --no-collector.netdev
       - --no-collector.netclass
       - --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|tmp|init|usr/lib|var/lib/docker|mnt/wsl|mnt/wslg)($$|/)
-      # Bawaannya melewati 9p, padahal disk Windows terpasang sebagai 9p.
+      # The default skips 9p, but Windows drives are mounted as 9p.
       - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|devpts|devtmpfs|fuse.*|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|rootfs|squashfs|sysfs|tmpfs|tracefs)$$
     pid: host
     volumes:
       - /:/host:ro
     networks: [monitoring]
 
-  # Metrik CPU, RAM, dan status tiap container.
+  # CPU, RAM, and status of each container.
   cadvisor:
     image: ghcr.io/google/cadvisor:${CADVISOR_VERSION}
     restart: unless-stopped
@@ -219,7 +219,7 @@ services:
       retries: 12
       start_period: 60s
 
-  # Satu-satunya pintu masuk. 127.0.0.1 berarti hanya bisa dibuka dari laptop ini.
+  # The only entry point. 127.0.0.1 means it is only reachable from this laptop.
   nginx:
     image: nginx:${NGINX_VERSION}
     restart: unless-stopped
@@ -238,14 +238,14 @@ services:
 
 networks:
   proxy:
-  # internal: container di jaringan ini tidak bisa keluar ke internet.
+  # internal: containers on this network cannot reach the internet.
   database:
     internal: true
   runners:
     internal: true
   monitoring:
     internal: true
-  # Jalan keluar ke internet khusus Alertmanager, untuk mengirim ke Discord.
+  # Internet access for Alertmanager only, to reach Discord.
   alerting:
 
 volumes:

@@ -1,20 +1,20 @@
 #!/bin/sh
-# Jalan di container backup.
-#   backup.sh        periksa tiap jam, buat backup kalau yang terakhir sudah terlalu lama
-#   backup.sh once   buat satu backup sekarang
-#   backup.sh check  sukses kalau backup terbaru masih segar (dipakai healthcheck)
+# Runs in the backup container.
+#   backup.sh        check every hour, back up if the last backup is too old
+#   backup.sh once   make one backup now
+#   backup.sh check  succeed if the latest backup is recent enough (used by the healthcheck)
 #
-# Laptop tidak selalu menyala, jadi jadwalnya memakai umur backup terakhir, bukan jam tetap.
+# A laptop is not always on, so the schedule uses the age of the last backup, not a fixed time.
 set -eu
 
 DIR=/backups
 : "${BACKUP_INTERVAL_HOURS:=24}"
 : "${BACKUP_KEEP:=7}"
 
-# Nama folder diawali tanggal, jadi urutan nama sama dengan urutan waktu.
+# Folder names start with the date, so sorting by name also sorts by time.
 list() { find "$DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort; }
 
-# fresh JAM: ada backup lengkap yang umurnya kurang dari JAM
+# fresh HOURS: there is a complete backup younger than HOURS
 fresh() {
   [ -n "$(find "$DIR" -mindepth 2 -maxdepth 2 -path "$DIR/20*" -name SHA256SUMS -mmin "-$(($1 * 60))")" ]
 }
@@ -26,23 +26,23 @@ run_backup() {
   mkdir "$tmp"
 
   pg_dump -Fc -f "$tmp/database.dump"
-  # File config berisi kunci enkripsi, jadi sengaja tidak ikut. Kuncinya ada di .env.
+  # The config file holds the encryption key, so it is left out on purpose. The key is in .env.
   tar -czf "$tmp/n8n-files.tar.gz" -C /n8n --exclude=./config --exclude=./crash.journal* .
 
-  # Pastikan kedua file bisa dibaca sebelum dianggap jadi.
+  # Make sure both files are readable before calling the backup done.
   pg_restore --list "$tmp/database.dump" >/dev/null
   tar -tzf "$tmp/n8n-files.tar.gz" >/dev/null
   (cd "$tmp" && sha256sum database.dump n8n-files.tar.gz > SHA256SUMS)
 
-  # Ganti nama paling akhir, supaya folder 20* selalu berisi backup yang lengkap.
+  # Rename last, so 20* folders always hold complete backups.
   mv "$tmp" "$DIR/$name"
-  echo "Backup selesai: $name"
+  echo "Backup finished: $name"
 
-  # BACKUP_KEEP=0 berarti tidak menghapus apa pun.
+  # BACKUP_KEEP=0 means nothing is deleted.
   if [ "$BACKUP_KEEP" -gt 0 ]; then
     list | head -n "-$BACKUP_KEEP" | while IFS= read -r old; do
       rm -rf "$old"
-      echo "Backup lama dihapus: ${old##*/}"
+      echo "Old backup deleted: ${old##*/}"
     done
   fi
 }
@@ -54,12 +54,12 @@ case "${1:-loop}" in
     trap 'exit 0' TERM INT
     while :; do
       if ! fresh "$BACKUP_INTERVAL_HOURS"; then
-        # Dijalankan sebagai proses terpisah supaya satu kegagalan tidak menghentikan jadwal.
-        "$0" once || echo "Backup GAGAL, dicoba lagi satu jam lagi" >&2
+        # Runs as a separate process so one failure does not stop the schedule.
+        "$0" once || echo "Backup FAILED, trying again in one hour" >&2
       fi
       sleep 3600 &
       wait $!
     done
     ;;
-  *) echo "Pemakaian: backup.sh [once|check]" >&2; exit 2 ;;
+  *) echo "Usage: backup.sh [once|check]" >&2; exit 2 ;;
 esac

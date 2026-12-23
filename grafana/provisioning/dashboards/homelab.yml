@@ -1,6 +1,6 @@
 apiVersion: 1
 
-# Dashboard dibaca dari file, jadi ikut tersimpan di git.
+# Dashboards are loaded from files, so they are kept in git.
 providers:
   - name: homelab
     type: file

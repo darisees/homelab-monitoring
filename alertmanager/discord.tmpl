@@ -1,37 +1,37 @@
-{{ define "discord.judul" -}}
+{{ define "discord.title" -}}
 {{ $a := index .Alerts 0 -}}
-{{ if eq .Status "resolved" }}🟢  {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} masalah sudah pulih{{ end }}
-{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }}  {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} masalah bersamaan{{ end }}
+{{ if eq .Status "resolved" }}🟢  {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} problems resolved{{ end }}
+{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }}  {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} problems at once{{ end }}
 {{- end }}
 {{- end }}
 
-{{/* Jam memakai zona waktu container (TZ di .env). Discord menampilkan <t:angka:R> sebagai "2 menit yang lalu". */}}
-{{ define "discord.isi" -}}
-{{ $banyak := gt (len .Alerts) 1 -}}
+{{/* Times use the container time zone (TZ in .env). Discord shows <t:number:R> as "2 minutes ago". */}}
+{{ define "discord.message" -}}
+{{ $many := gt (len .Alerts) 1 -}}
 {{ range .Alerts.Firing -}}
-{{ if $banyak }}### {{ .Annotations.summary }}
+{{ if $many }}### {{ .Annotations.summary }}
 {{ end }}{{ .Annotations.description }}
 
-**Tingkat**
-{{ if eq .Labels.severity "critical" }}Kritis{{ else }}Peringatan{{ end }}
+**Severity**
+{{ if eq .Labels.severity "critical" }}Critical{{ else }}Warning{{ end }}
 
-**Mulai**
+**Started**
 {{ .StartsAt.Local.Format "15:04 MST" }}, <t:{{ .StartsAt.Unix }}:R>
 {{ with .Annotations.command }}
-**Cek dengan**
+**Check with**
 ```bash
 {{ . }}
 ```
 {{ end }}
 {{ end -}}
 {{ range .Alerts.Resolved -}}
-{{ if $banyak }}### {{ .Annotations.resolved }}
-{{ end }}**Waktu gangguan**
-{{ .StartsAt.Local.Format "15:04 MST" }} sampai {{ .EndsAt.Local.Format "15:04 MST" }}
+{{ if $many }}### {{ .Annotations.resolved }}
+{{ end }}**Down from**
+{{ .StartsAt.Local.Format "15:04 MST" }} to {{ .EndsAt.Local.Format "15:04 MST" }}
 
-**Lama gangguan**
+**Duration**
 {{ .EndsAt.Sub .StartsAt }}
 
 {{ end -}}
-[Buka dashboard](https://grafana.localhost/d/homelab)
+[Open dashboard](https://grafana.localhost/d/homelab)
 {{- end }}

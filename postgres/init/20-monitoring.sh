@@ -1,6 +1,6 @@
 #!/bin/sh
-# Akun untuk postgres-exporter. pg_monitor hanya boleh membaca statistik, bukan isi tabel.
-# Aman dijalankan ulang. Untuk database yang sudah terlanjur ada:
+# Account for postgres-exporter. pg_monitor can only read statistics, not table contents.
+# Safe to run again. For a database that already exists:
 #   docker compose exec postgres sh /docker-entrypoint-initdb.d/20-monitoring.sh
 set -eu
 
