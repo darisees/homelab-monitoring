@@ -1,0 +1,67 @@
+groups:
+  - name: homelab
+    rules:
+      # absent() bernilai 1 saat datanya hilang. Syarat terakhir mencegah alarm palsu
+      # untuk semua container kalau yang mati sebenarnya cAdvisor.
+      # Prometheus dan Alertmanager tidak ada di daftar: kalau salah satunya mati, alert tidak bisa terkirim.
+      - alert: ContainerMati
+        expr: |
+          (
+            absent(container_last_seen{project="homelab", service="postgres"})
+            or
+            absent(container_last_seen{project="homelab", service="n8n"})
+            or
+            absent(container_last_seen{project="homelab", service="n8n-runner"})
+            or
+            absent(container_last_seen{project="homelab", service="backup"})
+            or
+            absent(container_last_seen{project="homelab", service="nginx"})
+            or
+            absent(container_last_seen{project="homelab", service="grafana"})
+            or
+            absent(container_last_seen{project="homelab", service="node-exporter"})
+            or
+            absent(container_last_seen{project="homelab", service="postgres-exporter"})
+          ) and on() (up{job="cadvisor"} == 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.service }} mati"
+          description: "Cek dengan: docker compose ps -a {{ $labels.service }}"
+
+      - alert: ContainerTidakSehat
+        expr: container_health_state{project="homelab"} == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.service }} menyala tapi tidak sehat"
+          description: "Healthcheck gagal lebih dari 3 menit. Cek dengan: docker compose logs {{ $labels.service }}"
+
+      - alert: SumberMetrikMati
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Metrik {{ $labels.job }} tidak bisa diambil"
+          description: "Data dari {{ $labels.instance }} berhenti masuk."
+
+      - alert: RamHampirPenuh
+        expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RAM WSL hampir penuh"
+          description: "Terpakai {{ $value | printf \"%.0f\" }}% selama 5 menit."
+
+      - alert: DiskHampirPenuh
+        expr: 100 * (1 - node_filesystem_avail_bytes / node_filesystem_size_bytes) > 90
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} hampir penuh"
+          description: "Terpakai {{ $value | printf \"%.0f\" }}%."

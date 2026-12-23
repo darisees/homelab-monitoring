@@ -115,6 +115,35 @@ services:
       timeout: 5s
       retries: 6
 
+  # Mengirim alert dari Prometheus ke Discord.
+  alertmanager:
+    image: prom/alertmanager:${ALERTMANAGER_VERSION}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL}
+    # Alertmanager hanya bisa membaca webhook dari file. File itu ditulis ke memori (tmpfs), bukan disk.
+    # Fitur secrets Compose tidak dipakai karena container tidak dibuat ulang saat isi .env berubah.
+    entrypoint:
+      - sh
+      - -c
+      - printf %s "$$DISCORD_WEBHOOK_URL" > /run/secrets/discord_webhook && exec alertmanager "$$@"
+      - alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    tmpfs: ["/run/secrets:uid=65534,mode=0700"]
+    networks: [monitoring, alerting]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
   # Metrik Linux di WSL, ditambah kapasitas disk C: dan D: milik Windows.
   node-exporter:
     image: prom/node-exporter:${NODE_EXPORTER_VERSION}
@@ -216,9 +245,12 @@ networks:
     internal: true
   monitoring:
     internal: true
+  # Jalan keluar ke internet khusus Alertmanager, untuk mengirim ke Discord.
+  alerting:
 
 volumes:
   postgres_data:
   n8n_data:
   prometheus_data:
   grafana_data:
+  alertmanager_data:

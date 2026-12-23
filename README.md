@@ -16,6 +16,7 @@ Rencana dan progres: [papan project](https://github.com/users/darisees/projects/
 | Grafana | Dashboard | https://grafana.localhost |
 | Prometheus | Mengumpulkan dan menyimpan metrik selama 15 hari | Internal |
 | node-exporter, cAdvisor, postgres-exporter | Sumber metrik laptop, container, dan PostgreSQL | Internal |
+| Alertmanager | Mengirim alert ke Discord | Internal |
 
 - Port 80 dan 443 hanya terbuka di `127.0.0.1`, jadi tidak bisa dibuka dari perangkat lain.
 - PostgreSQL ada di jaringan internal. n8n memakai akun yang bukan superuser, dan postgres-exporter memakai akun yang hanya bisa membaca statistik.
@@ -48,6 +49,27 @@ bash scripts/setup.sh
 docker compose up -d --wait
 docker compose exec postgres sh /docker-entrypoint-initdb.d/20-monitoring.sh
 ```
+
+## Alert ke Discord
+
+Isi `DISCORD_WEBHOOK_URL` di `.env` dengan webhook channel Discord, lalu jalankan `docker compose up -d --wait`.
+
+| Alert | Muncul saat |
+|---|---|
+| ContainerMati | Sebuah container hilang lebih dari 1 menit |
+| ContainerTidakSehat | Healthcheck gagal lebih dari 3 menit, termasuk saat backup terakhir terlalu lama |
+| SumberMetrikMati | Prometheus tidak bisa mengambil metrik lebih dari 2 menit |
+| RamHampirPenuh | RAM WSL di atas 90% selama 5 menit |
+| DiskHampirPenuh | Disk di atas 90% selama 10 menit |
+
+Aturannya ada di `prometheus/rules/homelab.yml`. Untuk mencoba, matikan satu layanan, tunggu sekitar 2 menit, lalu nyalakan lagi:
+
+```bash
+docker compose stop n8n-runner
+docker compose start n8n-runner
+```
+
+Alert dikirim dari laptop ini juga. Kalau laptop, Prometheus, atau Alertmanager mati, tidak ada pesan yang terkirim.
 
 ## Backup dan restore
 
