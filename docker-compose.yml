@@ -11,6 +11,7 @@ services:
       N8N_DB_NAME: ${N8N_DB_NAME}
       N8N_DB_USER: ${N8N_DB_USER}
       N8N_DB_PASSWORD: ${N8N_DB_PASSWORD}
+      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD}
       # Lokasi bawaan berubah sejak PostgreSQL 18, jadi ditulis eksplisit.
       PGDATA: /var/lib/postgresql/data
     volumes:
@@ -96,6 +97,99 @@ services:
       start_period: 2m
       start_interval: 5s
 
+  # Mengumpulkan dan menyimpan metrik. Tidak punya login, jadi hanya bisa dibuka lewat Grafana.
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_VERSION}
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    networks: [monitoring]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  # Metrik Linux di WSL, ditambah kapasitas disk C: dan D: milik Windows.
+  node-exporter:
+    image: prom/node-exporter:${NODE_EXPORTER_VERSION}
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      # Dari dalam container, yang terbaca hanya jaringan container ini sendiri.
+      - --no-collector.netdev
+      - --no-collector.netclass
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|tmp|init|usr/lib|var/lib/docker|mnt/wsl|mnt/wslg)($$|/)
+      # Bawaannya melewati 9p, padahal disk Windows terpasang sebagai 9p.
+      - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|devpts|devtmpfs|fuse.*|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|rootfs|squashfs|sysfs|tmpfs|tracefs)$$
+    pid: host
+    volumes:
+      - /:/host:ro
+    networks: [monitoring]
+
+  # Metrik CPU, RAM, dan status tiap container.
+  cadvisor:
+    image: ghcr.io/google/cadvisor:${CADVISOR_VERSION}
+    restart: unless-stopped
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      - --disable_metrics=advtcp,cpu_topology,cpuset,disk,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+    volumes:
+      - /:/rootfs:ro
+      - /sys:/sys:ro
+      - /var/run:/var/run:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    networks: [monitoring]
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:${POSTGRES_EXPORTER_VERSION}
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/postgres?sslmode=disable
+      DATA_SOURCE_USER: monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD}
+    networks: [database, monitoring]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  grafana:
+    image: grafana/grafana:${GRAFANA_VERSION}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      GF_SERVER_ROOT_URL: https://grafana.localhost/
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/homelab.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks: [proxy, monitoring]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/health || curl -fsS http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
   # Satu-satunya pintu masuk. 127.0.0.1 berarti hanya bisa dibuka dari laptop ini.
   nginx:
     image: nginx:${NGINX_VERSION}
@@ -120,7 +214,11 @@ networks:
     internal: true
   runners:
     internal: true
+  monitoring:
+    internal: true
 
 volumes:
   postgres_data:
   n8n_data:
+  prometheus_data:
+  grafana_data:

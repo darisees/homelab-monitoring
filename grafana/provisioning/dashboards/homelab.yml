@@ -1,0 +1,9 @@
+apiVersion: 1
+
+# Dashboard dibaca dari file, jadi ikut tersimpan di git.
+providers:
+  - name: homelab
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

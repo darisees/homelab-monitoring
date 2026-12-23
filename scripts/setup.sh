@@ -1,24 +1,22 @@
 #!/usr/bin/env bash
-# Menyiapkan .env dan sertifikat HTTPS lokal. Aman dijalankan ulang: file yang sudah ada tidak ditimpa.
+# Menyiapkan .env dan sertifikat HTTPS lokal. Aman dijalankan ulang:
+# nilai yang sudah ada tidak diganti, hanya variabel baru dari .env.example yang ditambahkan.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 
-if [ -f .env ]; then
-  echo ".env sudah ada, dilewati"
-else
-  tmp=$(mktemp .env.XXXXXX)
-  trap 'rm -f "$tmp"' EXIT
-  while IFS= read -r line; do
-    case $line in
-      *=CHANGE_ME) printf '%s=%s\n' "${line%%=*}" "$(openssl rand -hex 32)" ;;
-      *) printf '%s\n' "$line" ;;
-    esac
-  done < .env.example > "$tmp"
-  mv "$tmp" .env
-  trap - EXIT
-  echo ".env dibuat dengan rahasia acak"
-fi
+[ -f .env ] || { : > .env; echo ".env dibuat"; }
+
+while IFS= read -r line; do
+  name=${line%%=*}
+  case $line in
+    "" | \#*) continue ;;
+    *=CHANGE_ME) line=$name=$(openssl rand -hex 32) ;;
+  esac
+  grep -q "^$name=" .env && continue
+  printf '%s\n' "$line" >> .env
+  echo ".env: $name ditambahkan"
+done < .env.example
 
 if [ -f nginx/certs/homelab.crt ] && [ -f nginx/certs/homelab.key ]; then
   echo "Sertifikat sudah ada, dilewati"
