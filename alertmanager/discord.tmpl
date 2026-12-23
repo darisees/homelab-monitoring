@@ -1,29 +1,36 @@
 {{ define "discord.title" -}}
 {{ $a := index .Alerts 0 -}}
-{{ if eq .Status "resolved" }}🟢 {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} problems resolved{{ end }}
-{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }} {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} problems at once{{ end }}
+{{ if eq .Status "resolved" }}🟢  {{ if eq (len .Alerts) 1 }}{{ $a.Annotations.resolved }}{{ else }}{{ len .Alerts }} problems resolved{{ end }}
+{{- else }}{{ if eq $a.Labels.severity "critical" }}🔴{{ else }}🟠{{ end }}  {{ if eq (len .Alerts.Firing) 1 }}{{ (index .Alerts.Firing 0).Annotations.summary }}{{ else }}{{ len .Alerts.Firing }} problems at once{{ end }}
 {{- end }}
 {{- end }}
 
-{{/* Discord shows <t:number:t> as local time and <t:number:R> as "2 minutes ago". */}}
+{{/* Times use the container time zone (TZ in .env). Discord shows <t:number:R> as "2 minutes ago". */}}
 {{ define "discord.message" -}}
 {{ $many := gt (len .Alerts) 1 -}}
 {{ range .Alerts.Firing -}}
-{{ if $many }}**{{ .Annotations.summary }}**
+{{ if $many }}### {{ .Annotations.summary }}
 {{ end }}{{ .Annotations.description }}
 
-**Severity:** {{ if eq .Labels.severity "critical" }}Critical{{ else }}Warning{{ end }}
-**Started:** <t:{{ .StartsAt.Unix }}:t> (<t:{{ .StartsAt.Unix }}:R>)
-{{ with .Annotations.command }}**Check with:**
+**Severity**
+{{ if eq .Labels.severity "critical" }}Critical{{ else }}Warning{{ end }}
+
+**Started**
+{{ .StartsAt.Local.Format "15:04 MST" }}, <t:{{ .StartsAt.Unix }}:R>
+{{ with .Annotations.command }}
+**Check with**
 ```bash
 {{ . }}
 ```
 {{ end }}
 {{ end -}}
 {{ range .Alerts.Resolved -}}
-{{ if $many }}**{{ .Annotations.resolved }}**
-{{ end }}**Resolved:** <t:{{ .EndsAt.Unix }}:t>
-**Duration:** {{ .EndsAt.Sub .StartsAt }}
+{{ if $many }}### {{ .Annotations.resolved }}
+{{ end }}**Down from**
+{{ .StartsAt.Local.Format "15:04 MST" }} to {{ .EndsAt.Local.Format "15:04 MST" }}
+
+**Duration**
+{{ .EndsAt.Sub .StartsAt }}
 
 {{ end -}}
 [Open dashboard](https://grafana.localhost/d/homelab)
