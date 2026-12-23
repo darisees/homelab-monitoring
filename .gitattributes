@@ -1,0 +1,2 @@
+# File ini dijalankan di container Linux, jadi akhir barisnya harus LF.
+* text=auto eol=lf

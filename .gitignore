@@ -1,0 +1,6 @@
+# Rahasia
+.env
+nginx/certs/
+
+# Hasil backup
+backups/
