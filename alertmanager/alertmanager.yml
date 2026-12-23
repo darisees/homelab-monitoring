@@ -1,3 +1,7 @@
+# Bentuk pesannya ada di discord.tmpl.
+templates:
+  - discord.tmpl
+
 route:
   receiver: discord
   # Alert yang muncul bersamaan digabung jadi satu pesan.
@@ -12,9 +16,5 @@ receivers:
       # Isinya dari DISCORD_WEBHOOK_URL di .env, lihat docker-compose.yml.
       - webhook_url_file: /run/secrets/discord_webhook
         send_resolved: true
-        title: '{{ if eq .Status "firing" }}🔴 Ada masalah{{ else }}🟢 Sudah pulih{{ end }}'
-        message: |-
-          {{ range .Alerts -}}
-          **{{ .Annotations.summary }}**
-          {{ if eq .Status "firing" }}{{ .Annotations.description }}{{ else }}Pulih pukul {{ .EndsAt.Local.Format "15:04" }}{{ end }}
-          {{ end }}
+        title: '{{ template "discord.judul" . }}'
+        message: '{{ template "discord.isi" . }}'
