@@ -1,6 +1,6 @@
 # Homelab Monitoring
 
-A Docker Compose homelab running on a laptop: Nginx, n8n, PostgreSQL, backups, Prometheus, Grafana, and MikroTik.
+A Docker Compose homelab running on a laptop: Nginx, n8n, PostgreSQL, backups, Prometheus, Grafana, and Discord alerts.
 
 Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 
@@ -17,6 +17,39 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 | Prometheus | Collects metrics and keeps them for 15 days | Internal |
 | node-exporter, cAdvisor, postgres-exporter | Metrics for the laptop, containers, and PostgreSQL | Internal |
 | Alertmanager | Sends alerts to Discord | Internal |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    browser([Browser on the laptop]) -->|HTTPS| nginx[Nginx]
+    nginx --> n8n[n8n]
+    nginx --> grafana[Grafana]
+
+    n8n --> postgres[(PostgreSQL)]
+    runner[n8n runner] --> n8n
+    backup[Backup] -->|reads| postgres
+    backup --> files[/backups folder/]
+
+    grafana --> prometheus[(Prometheus)]
+    n8n -->|daily summary query| prometheus
+    prometheus --> exporters[node-exporter<br>cAdvisor<br>postgres-exporter]
+    exporters -->|statistics| postgres
+    prometheus -->|firing alerts| alertmanager[Alertmanager]
+
+    alertmanager --> discord([Discord])
+    n8n -->|daily summary| discord
+```
+
+Each arrow points from the side that opens the connection.
+
+| Network | Members | Internet access |
+|---|---|---|
+| `proxy` | Nginx, n8n, Grafana | Yes |
+| `database` | PostgreSQL, n8n, Backup, postgres-exporter | No |
+| `runners` | n8n, n8n runner | No |
+| `monitoring` | Prometheus, Alertmanager, Grafana, n8n, exporters | No |
+| `alerting` | Alertmanager | Yes, to reach Discord |
 
 - Ports 80 and 443 are only open on `127.0.0.1`, so other devices cannot reach them.
 - PostgreSQL is on an internal network. n8n uses an account that is not a superuser, and postgres-exporter uses an account that can only read statistics.
@@ -105,6 +138,10 @@ docker compose start n8n-runner
 
 Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanager is down, no message goes out.
 
+## Daily summary
+
+An n8n workflow reads the metrics from Prometheus and sends one summary card to Discord per day. It checks for a run regularly instead of at one fixed time, because the laptop is not always on. A Remove Duplicates node keeps it to one card per day. The workflow lives in the n8n database, so it is included in the backups but not in this repository.
+
 ## Backup and restore
 
 The `backup` container checks every hour and makes a new backup if the last one is more than 24 hours old. A laptop is not always on, so a fixed schedule could be missed. Backups are stored in `backups/`, and the 7 most recent are kept.
@@ -120,3 +157,20 @@ docker compose exec backup backup.sh once   # back up now
 The n8n encryption key is left out of the backups on purpose. Restoring on another computer needs the same `N8N_ENCRYPTION_KEY` in `.env`.
 
 Backups are stored on the same laptop, so they do not protect against disk failure yet.
+
+## What was tested
+
+All of this was run on the laptop this project was built on.
+
+| Test | Result |
+|---|---|
+| Restore a backup into a separate copy and compare row counts | Passed, took 29 seconds |
+| Stop a container and wait for the Discord alert | Alert in under 2 minutes, recovery message about 1 minute after it was back |
+| The C: drive went above 90% during normal use | Alert after 10 minutes, recovery message once it dropped |
+| Start WSL from fully off with the scheduled task | n8n answered after 19 seconds |
+| Open a real game, then close it | Homelab paused, then resumed on its own |
+| Open Grafana without signing in | Rejected |
+| Reach the internet from Prometheus | Blocked |
+| Read the n8n database with the statistics account | Denied |
+
+Not tested yet: the memory alert has only been checked with sample data.
