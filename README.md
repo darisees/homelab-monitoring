@@ -21,27 +21,26 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 ## Architecture
 
 ```mermaid
-flowchart LR
-    browser([Browser on the laptop]) -->|HTTPS| nginx[Nginx]
+flowchart TB
+    browser([Browser]) -->|HTTPS| nginx[Nginx]
     nginx --> n8n[n8n]
     nginx --> grafana[Grafana]
 
-    n8n --> postgres[(PostgreSQL)]
     runner[n8n runner] --> n8n
-    backup[Backup] -->|reads| postgres
-    backup --> files[/backups folder/]
+    n8n --> postgres[(PostgreSQL)]
+    backup[Backup] --> postgres
 
     grafana --> prometheus[(Prometheus)]
-    n8n -->|daily summary query| prometheus
-    prometheus --> exporters[node-exporter<br>cAdvisor<br>postgres-exporter]
-    exporters -->|statistics| postgres
-    prometheus -->|firing alerts| alertmanager[Alertmanager]
+    n8n -->|metrics| prometheus
+    prometheus --> exporters[Exporters]
+    exporters --> postgres
+    prometheus -->|alerts| alertmanager[Alertmanager]
 
     alertmanager --> discord([Discord])
-    n8n -->|daily summary| discord
+    n8n -->|summary| discord
 ```
 
-Each arrow points from the side that opens the connection.
+Each arrow points from the side that opens the connection. The exporters are node-exporter, cAdvisor, and postgres-exporter.
 
 | Network | Members | Internet access |
 |---|---|---|
