@@ -1,6 +1,6 @@
 # Homelab Monitoring
 
-A Docker Compose homelab running on a laptop: Nginx, n8n, PostgreSQL, backups, Prometheus, Grafana, and MikroTik.
+A Docker Compose homelab running on a laptop: Nginx, n8n, PostgreSQL, backups, Prometheus, Grafana, and Discord alerts.
 
 Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 
@@ -17,6 +17,38 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 | Prometheus | Collects metrics and keeps them for 15 days | Internal |
 | node-exporter, cAdvisor, postgres-exporter | Metrics for the laptop, containers, and PostgreSQL | Internal |
 | Alertmanager | Sends alerts to Discord | Internal |
+
+## Architecture
+
+```mermaid
+flowchart TB
+    browser([Browser]) -->|HTTPS| nginx[Nginx]
+    nginx --> n8n[n8n]
+    nginx --> grafana[Grafana]
+
+    runner[n8n runner] --> n8n
+    n8n --> postgres[(PostgreSQL)]
+    backup[Backup] --> postgres
+
+    grafana --> prometheus[(Prometheus)]
+    n8n -->|metrics| prometheus
+    prometheus --> exporters[Exporters]
+    exporters --> postgres
+    prometheus -->|alerts| alertmanager[Alertmanager]
+
+    alertmanager --> discord([Discord])
+    n8n -->|summary| discord
+```
+
+Each arrow points from the side that opens the connection. The exporters are node-exporter, cAdvisor, and postgres-exporter.
+
+| Network | Members | Internet access |
+|---|---|---|
+| `proxy` | Nginx, n8n, Grafana | Yes |
+| `database` | PostgreSQL, n8n, Backup, postgres-exporter | No |
+| `runners` | n8n, n8n runner | No |
+| `monitoring` | Prometheus, Alertmanager, Grafana, n8n, exporters | No |
+| `alerting` | Alertmanager | Yes, to reach Discord |
 
 - Ports 80 and 443 are only open on `127.0.0.1`, so other devices cannot reach them.
 - PostgreSQL is on an internal network. n8n uses an account that is not a superuser, and postgres-exporter uses an account that can only read statistics.
@@ -96,6 +128,11 @@ Set `DISCORD_WEBHOOK_URL` in `.env` to the webhook of a Discord channel, then ru
 | HighMemoryUsage | WSL memory has been above 90% for 5 minutes |
 | DiskAlmostFull | A disk has been above 90% for 10 minutes |
 
+A real alert and its recovery message, sent when the n8n runner was stopped and started again:
+
+<img src="docs/images/discord-alert.jpg" alt="Discord card: container n8n-runner is down" width="440">
+<img src="docs/images/discord-recovery.jpg" alt="Discord card: container n8n-runner is back up" width="350">
+
 The rules are in `prometheus/rules/homelab.yml` and the message layout is in `alertmanager/discord.tmpl`. To try it out, stop a service, wait about 2 minutes, then start it again:
 
 ```bash
@@ -104,6 +141,14 @@ docker compose start n8n-runner
 ```
 
 Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanager is down, no message goes out.
+
+## Daily summary
+
+An n8n workflow reads the metrics from Prometheus and sends one summary card to Discord per day. It checks for a run regularly instead of at one fixed time, because the laptop is not always on. A Remove Duplicates node keeps it to one card per day. The workflow lives in the n8n database, so it is included in the backups but not in this repository.
+
+![n8n workflow: Schedule Trigger, Remove Duplicates, HTTP Request, Discord](docs/images/n8n-workflow.jpg)
+
+<img src="docs/images/discord-summary.jpg" alt="Discord card: daily homelab summary" width="440">
 
 ## Backup and restore
 
@@ -120,3 +165,20 @@ docker compose exec backup backup.sh once   # back up now
 The n8n encryption key is left out of the backups on purpose. Restoring on another computer needs the same `N8N_ENCRYPTION_KEY` in `.env`.
 
 Backups are stored on the same laptop, so they do not protect against disk failure yet.
+
+## What was tested
+
+All of this was run on the laptop this project was built on.
+
+| Test | Result |
+|---|---|
+| Restore a backup into a separate copy and compare row counts | Passed, took 29 seconds |
+| Stop a container and wait for the Discord alert | Alert in under 2 minutes, recovery message about 1 minute after it was back |
+| The C: drive went above 90% during normal use | Alert after 10 minutes, recovery message once it dropped |
+| Start WSL from fully off with the scheduled task | n8n answered after 19 seconds |
+| Open a real game, then close it | Homelab paused, then resumed on its own |
+| Open Grafana without signing in | Rejected |
+| Reach the internet from Prometheus | Blocked |
+| Read the n8n database with the statistics account | Denied |
+
+Not tested yet: the memory alert has only been checked with sample data.
