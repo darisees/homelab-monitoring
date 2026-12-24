@@ -108,6 +108,8 @@ Pausing shuts down all of WSL, so anything else open in Ubuntu is closed too.
 
 Open https://grafana.localhost and sign in as `admin` with the `GRAFANA_ADMIN_PASSWORD` from `.env`. The Homelab dashboard opens right away. It is loaded from `grafana/dashboards/homelab.json`, so change that file instead of editing the dashboard in Grafana.
 
+<img src="docs/images/grafana-dashboard.jpg" alt="Grafana dashboard with panels for the laptop, containers, PostgreSQL, and the MikroTik router" width="700">
+
 `GRAFANA_ADMIN_PASSWORD` is only read the first time Grafana starts. After that, change the password at https://grafana.localhost/profile/password.
 
 CPU and RAM figures come from Linux inside WSL, not from Windows as a whole. Disk usage also covers the Windows C: and D: drives.
@@ -208,6 +210,8 @@ All of this was run on the laptop this project was built on.
 | The C: drive went above 90% during normal use | Alert after 10 minutes, recovery message once it dropped |
 | Start WSL from fully off with the scheduled task | n8n answered after 19 seconds |
 | Open a real game, then close it | Homelab paused, then resumed on its own |
+| Unplug the router's LAN cable, then plug it back in | Alert after 2 minutes, cleared on its own once the cable was back |
+| Read the router with the community `public` or a wrong one | No answer |
 | Open Grafana without signing in | Rejected |
 | Reach the internet from Prometheus | Blocked |
 | Read the n8n database with the statistics account | Denied |
