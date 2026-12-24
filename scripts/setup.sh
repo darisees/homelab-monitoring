@@ -6,6 +6,8 @@ cd "$(dirname "$0")/.."
 umask 077
 
 [ -f .env ] || { : > .env; echo ".env created"; }
+# Without a line break at the end, the next variable would be glued to the last value.
+[ -z "$(tail -c 1 .env)" ] || echo >> .env
 
 while IFS= read -r line; do
   name=${line%%=*}

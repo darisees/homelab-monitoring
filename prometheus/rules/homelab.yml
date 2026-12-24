@@ -1,3 +1,5 @@
+# wait repeats the "for" value in minutes (two digits). discord.tmpl uses it to show when a problem
+# really began, because Alertmanager only knows when the alert started to fire.
 groups:
   - name: homelab
     rules:
@@ -22,11 +24,14 @@ groups:
             absent(container_last_seen{project="homelab", service="node-exporter"})
             or
             absent(container_last_seen{project="homelab", service="postgres-exporter"})
+            or
+            absent(container_last_seen{project="homelab", service="snmp-exporter"})
           ) and on() (up{job="cadvisor"} == 1)
         for: 1m
         labels:
           severity: critical
         annotations:
+          wait: "01"
           summary: "Container {{ $labels.service }} is down"
           resolved: "Container {{ $labels.service }} is back up"
           description: "This container has not been running for more than 1 minute."
@@ -38,21 +43,36 @@ groups:
         labels:
           severity: warning
         annotations:
+          wait: "03"
           summary: "Container {{ $labels.service }} is running but unhealthy"
           resolved: "Container {{ $labels.service }} is healthy again"
           description: "The health check has failed for more than 3 minutes."
           command: "docker compose logs --tail 50 {{ $labels.service }}"
 
       - alert: MetricsSourceDown
-        expr: up == 0
+        expr: up{job!="mikrotik"} == 0
         for: 2m
         labels:
           severity: warning
         annotations:
+          wait: "02"
           summary: "Metrics from {{ $labels.job }} are unavailable"
           resolved: "Metrics from {{ $labels.job }} are back"
           description: "No data from {{ $labels.instance }} for more than 2 minutes."
           command: "docker compose ps -a"
+
+      # Only checked while snmp-exporter works, otherwise the router is not what went down.
+      - alert: RouterDown
+        expr: up{job="mikrotik"} == 0 and on() (up{job="snmp-exporter"} == 1)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          wait: "02"
+          summary: "MikroTik router is not answering"
+          resolved: "MikroTik router is back"
+          description: "No answer from {{ $labels.instance }} for more than 2 minutes. The LAN cable may be unplugged."
+          command: "ping -c 4 {{ $labels.instance }}"
 
       - alert: HighMemoryUsage
         expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90
@@ -60,6 +80,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          wait: "05"
           summary: "WSL memory is almost full"
           resolved: "WSL memory is back to normal"
           description: "{{ $value | printf \"%.0f\" }}% of the WSL limit has been used for more than 5 minutes."
@@ -71,6 +92,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          wait: "10"
           summary: "Disk {{ $labels.mountpoint }} is almost full"
           resolved: "Disk {{ $labels.mountpoint }} has free space again"
           description: "{{ $value | printf \"%.0f\" }}% of its capacity is used."
