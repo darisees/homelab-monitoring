@@ -128,6 +128,11 @@ Set `DISCORD_WEBHOOK_URL` in `.env` to the webhook of a Discord channel, then ru
 | HighMemoryUsage | WSL memory has been above 90% for 5 minutes |
 | DiskAlmostFull | A disk has been above 90% for 10 minutes |
 
+A real alert and its recovery message, sent when the n8n runner was stopped and started again:
+
+<img src="docs/images/discord-alert.jpg" alt="Discord card: container n8n-runner is down" width="440">
+<img src="docs/images/discord-recovery.jpg" alt="Discord card: container n8n-runner is back up" width="350">
+
 The rules are in `prometheus/rules/homelab.yml` and the message layout is in `alertmanager/discord.tmpl`. To try it out, stop a service, wait about 2 minutes, then start it again:
 
 ```bash
@@ -140,6 +145,10 @@ Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanage
 ## Daily summary
 
 An n8n workflow reads the metrics from Prometheus and sends one summary card to Discord per day. It checks for a run regularly instead of at one fixed time, because the laptop is not always on. A Remove Duplicates node keeps it to one card per day. The workflow lives in the n8n database, so it is included in the backups but not in this repository.
+
+![n8n workflow: Schedule Trigger, Remove Duplicates, HTTP Request, Discord](docs/images/n8n-workflow.jpg)
+
+<img src="docs/images/discord-summary.jpg" alt="Discord card: daily homelab summary" width="440">
 
 ## Backup and restore
 
