@@ -21,29 +21,9 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    browser([Browser]) -->|HTTPS| nginx[Nginx]
-    nginx --> n8n[n8n]
-    nginx --> grafana[Grafana]
+![Architecture: the browser reaches n8n and Grafana through Nginx, Prometheus collects metrics from the exporters, and alerts and the daily summary go to Discord](docs/images/architecture.svg)
 
-    runner[n8n runner] --> n8n
-    n8n --> postgres[(PostgreSQL)]
-    backup[Backup] --> postgres
-
-    grafana --> prometheus[(Prometheus)]
-    n8n -->|metrics| prometheus
-    prometheus --> exporters[Exporters]
-    prometheus --> snmp[snmp-exporter]
-    snmp -->|SNMP| router([MikroTik router])
-    exporters --> postgres
-    prometheus -->|alerts| alertmanager[Alertmanager]
-
-    alertmanager --> discord([Discord])
-    n8n -->|summary| discord
-```
-
-Each arrow points from the side that opens the connection. The exporters are node-exporter, cAdvisor, and postgres-exporter.
+Each arrow points from the side that opens the connection. postgres-exporter also connects to PostgreSQL, which is left out to keep the diagram readable.
 
 | Network | Members | Internet access |
 |---|---|---|
@@ -163,8 +143,7 @@ Set `DISCORD_WEBHOOK_URL` in `.env` to the webhook of a Discord channel, then ru
 
 A real alert and its recovery message, sent when the n8n runner was stopped and started again:
 
-<img src="docs/images/discord-alert.jpg" alt="Discord card: container n8n-runner is down" width="440">
-<img src="docs/images/discord-recovery.jpg" alt="Discord card: container n8n-runner is back up" width="350">
+![Discord cards side by side: container n8n-runner is down, then back up](docs/images/discord-alerts.png)
 
 The rules are in `prometheus/rules/homelab.yml` and the message layout is in `alertmanager/discord.tmpl`. To try it out, stop a service, wait about 2 minutes, then start it again:
 
@@ -172,6 +151,8 @@ The rules are in `prometheus/rules/homelab.yml` and the message layout is in `al
 docker compose stop n8n-runner
 docker compose start n8n-runner
 ```
+
+A problem that is not solved is repeated every 12 hours, except RouterDown, which is repeated every 4 days because the router is not always connected.
 
 Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanager is down, no message goes out.
 
