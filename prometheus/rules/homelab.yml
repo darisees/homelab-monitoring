@@ -62,7 +62,7 @@ groups:
         annotations:
           summary: "WSL memory is almost full"
           resolved: "WSL memory is back to normal"
-          description: "Terpakai {{ $value | printf \"%.0f\" }}% of the WSL limit used for more than 5 minutes."
+          description: "{{ $value | printf \"%.0f\" }}% of the WSL limit has been used for more than 5 minutes."
           command: "docker stats --no-stream"
 
       - alert: DiskAlmostFull
@@ -73,5 +73,5 @@ groups:
         annotations:
           summary: "Disk {{ $labels.mountpoint }} is almost full"
           resolved: "Disk {{ $labels.mountpoint }} has free space again"
-          description: "Terpakai {{ $value | printf \"%.0f\" }}% of its capacity used."
+          description: "{{ $value | printf \"%.0f\" }}% of its capacity is used."
           command: "df -h {{ $labels.mountpoint }}"
