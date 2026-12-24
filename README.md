@@ -88,7 +88,7 @@ Pausing shuts down all of WSL, so anything else open in Ubuntu is closed too.
 
 Open https://grafana.localhost and sign in as `admin` with the `GRAFANA_ADMIN_PASSWORD` from `.env`. The Homelab dashboard opens right away. It is loaded from `grafana/dashboards/homelab.json`, so change that file instead of editing the dashboard in Grafana.
 
-<img src="docs/images/grafana-dashboard.jpg" alt="Grafana dashboard with panels for the laptop, containers, PostgreSQL, and the MikroTik router" width="700">
+<img src="docs/images/grafana-dashboard.png" alt="Grafana dashboard with panels for the laptop, containers, PostgreSQL, and the MikroTik router" width="800">
 
 `GRAFANA_ADMIN_PASSWORD` is only read the first time Grafana starts. After that, change the password at https://grafana.localhost/profile/password.
 
@@ -160,7 +160,7 @@ Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanage
 
 An n8n workflow reads the metrics from Prometheus and sends one summary card to Discord per day. It checks for a run regularly instead of at one fixed time, because the laptop is not always on. A Remove Duplicates node keeps it to one card per day. The workflow lives in the n8n database, so it is included in the backups but not in this repository.
 
-![n8n workflow: Schedule Trigger, Remove Duplicates, HTTP Request, Discord](docs/images/n8n-workflow.jpg)
+![n8n workflow: Schedule Trigger, Remove Duplicates, HTTP Request, Discord](docs/images/n8n-workflow.png)
 
 <img src="docs/images/discord-summary.jpg" alt="Discord card: daily homelab summary" width="440">
 
