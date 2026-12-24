@@ -5,5 +5,7 @@ providers:
   - name: homelab
     type: file
     allowUiUpdates: false
+    # Above 10 seconds, Grafana checks the files on a timer. Change events do not arrive from Windows drives.
+    updateIntervalSeconds: 30
     options:
       path: /etc/grafana/dashboards

@@ -1,6 +1,6 @@
 # Homelab Monitoring
 
-A Docker Compose homelab running on a laptop: Nginx, n8n, PostgreSQL, backups, Prometheus, Grafana, and Discord alerts.
+A Docker Compose homelab running on a laptop: Nginx, n8n, PostgreSQL, backups, Prometheus, Grafana, Discord alerts, and a MikroTik router monitored over SNMP.
 
 Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 
@@ -16,39 +16,23 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 | Grafana | Dashboard | https://grafana.localhost |
 | Prometheus | Collects metrics and keeps them for 15 days | Internal |
 | node-exporter, cAdvisor, postgres-exporter | Metrics for the laptop, containers, and PostgreSQL | Internal |
+| snmp-exporter | Reads the MikroTik router over SNMP | Internal |
 | Alertmanager | Sends alerts to Discord | Internal |
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    browser([Browser]) -->|HTTPS| nginx[Nginx]
-    nginx --> n8n[n8n]
-    nginx --> grafana[Grafana]
+![Architecture: the browser reaches n8n and Grafana through Nginx, Prometheus collects metrics from the exporters, and alerts and the daily summary go to Discord](docs/images/architecture.svg)
 
-    runner[n8n runner] --> n8n
-    n8n --> postgres[(PostgreSQL)]
-    backup[Backup] --> postgres
-
-    grafana --> prometheus[(Prometheus)]
-    n8n -->|metrics| prometheus
-    prometheus --> exporters[Exporters]
-    exporters --> postgres
-    prometheus -->|alerts| alertmanager[Alertmanager]
-
-    alertmanager --> discord([Discord])
-    n8n -->|summary| discord
-```
-
-Each arrow points from the side that opens the connection. The exporters are node-exporter, cAdvisor, and postgres-exporter.
+Each arrow points from the side that opens the connection. postgres-exporter also connects to PostgreSQL, which is left out to keep the diagram readable.
 
 | Network | Members | Internet access |
 |---|---|---|
 | `proxy` | Nginx, n8n, Grafana | Yes |
 | `database` | PostgreSQL, n8n, Backup, postgres-exporter | No |
 | `runners` | n8n, n8n runner | No |
-| `monitoring` | Prometheus, Alertmanager, Grafana, n8n, exporters | No |
+| `monitoring` | Prometheus, Alertmanager, Grafana, n8n, exporters, snmp-exporter | No |
 | `alerting` | Alertmanager | Yes, to reach Discord |
+| `router` | snmp-exporter | Yes, to reach the router |
 
 - Ports 80 and 443 are only open on `127.0.0.1`, so other devices cannot reach them.
 - PostgreSQL is on an internal network. n8n uses an account that is not a superuser, and postgres-exporter uses an account that can only read statistics.
@@ -104,6 +88,8 @@ Pausing shuts down all of WSL, so anything else open in Ubuntu is closed too.
 
 Open https://grafana.localhost and sign in as `admin` with the `GRAFANA_ADMIN_PASSWORD` from `.env`. The Homelab dashboard opens right away. It is loaded from `grafana/dashboards/homelab.json`, so change that file instead of editing the dashboard in Grafana.
 
+<img src="docs/images/grafana-dashboard.png" alt="Grafana dashboard with panels for the laptop, containers, PostgreSQL, and the MikroTik router" width="800">
+
 `GRAFANA_ADMIN_PASSWORD` is only read the first time Grafana starts. After that, change the password at https://grafana.localhost/profile/password.
 
 CPU and RAM figures come from Linux inside WSL, not from Windows as a whole. Disk usage also covers the Windows C: and D: drives.
@@ -116,6 +102,32 @@ docker compose up -d --wait
 docker compose exec postgres sh /docker-entrypoint-initdb.d/20-monitoring.sh
 ```
 
+## MikroTik router
+
+Built with an RB951Ui-2nD (hAP) on RouterOS 6.49.24. RouterOS 7 was skipped because the router only has 16 MB of storage. The laptop is connected to port 2 with a LAN cable and uses the router's default address, `192.168.88.1`.
+
+`setup.sh` creates `SNMP_COMMUNITY` in `.env`. Set the same value on the router, using the WinBox terminal, and replace `192.168.88.254` with the laptop's address:
+
+```routeros
+/interface wireless disable wlan1
+/ip dhcp-server lease make-static [find address=192.168.88.254]
+/snmp community set [find default=yes] name=VALUE_FROM_ENV addresses=192.168.88.254/32 read-access=yes write-access=no
+/snmp set enabled=yes
+/ip service disable telnet,ftp,api,api-ssl
+```
+
+- Only the laptop can read the metrics, and nobody can change settings over SNMP.
+- SNMP v2c is not encrypted. That is acceptable here because the traffic only passes through the cable between the laptop and the router.
+- Wi-Fi on the router is off because it is not used, and the factory default has no password.
+
+On Windows, the cable can take over the internet connection from Wi-Fi even though the router has no internet. This keeps Wi-Fi first (PowerShell as administrator):
+
+```powershell
+Set-NetIPInterface -InterfaceAlias "Ethernet" -InterfaceMetric 500
+```
+
+To run the homelab without a router, remove `snmp-exporter` from `docker-compose.yml`, the `mikrotik` and `snmp-exporter` jobs from `prometheus/prometheus.yml`, and `snmp-exporter` from the ContainerDown rule.
+
 ## Discord alerts
 
 Set `DISCORD_WEBHOOK_URL` in `.env` to the webhook of a Discord channel, then run `docker compose up -d --wait`.
@@ -127,11 +139,11 @@ Set `DISCORD_WEBHOOK_URL` in `.env` to the webhook of a Discord channel, then ru
 | MetricsSourceDown | Prometheus has not been able to collect metrics for more than 2 minutes |
 | HighMemoryUsage | WSL memory has been above 90% for 5 minutes |
 | DiskAlmostFull | A disk has been above 90% for 10 minutes |
+| RouterDown | The MikroTik router has not answered for more than 2 minutes |
 
 A real alert and its recovery message, sent when the n8n runner was stopped and started again:
 
-<img src="docs/images/discord-alert.jpg" alt="Discord card: container n8n-runner is down" width="440">
-<img src="docs/images/discord-recovery.jpg" alt="Discord card: container n8n-runner is back up" width="350">
+![Discord cards side by side: container n8n-runner is down, then back up](docs/images/discord-alerts.png)
 
 The rules are in `prometheus/rules/homelab.yml` and the message layout is in `alertmanager/discord.tmpl`. To try it out, stop a service, wait about 2 minutes, then start it again:
 
@@ -140,13 +152,15 @@ docker compose stop n8n-runner
 docker compose start n8n-runner
 ```
 
+A problem that is not solved is repeated every 12 hours, except RouterDown, which is repeated every 4 days because the router is not always connected.
+
 Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanager is down, no message goes out.
 
 ## Daily summary
 
 An n8n workflow reads the metrics from Prometheus and sends one summary card to Discord per day. It checks for a run regularly instead of at one fixed time, because the laptop is not always on. A Remove Duplicates node keeps it to one card per day. The workflow lives in the n8n database, so it is included in the backups but not in this repository.
 
-![n8n workflow: Schedule Trigger, Remove Duplicates, HTTP Request, Discord](docs/images/n8n-workflow.jpg)
+![n8n workflow: Schedule Trigger, Remove Duplicates, HTTP Request, Discord](docs/images/n8n-workflow.png)
 
 <img src="docs/images/discord-summary.jpg" alt="Discord card: daily homelab summary" width="440">
 
@@ -177,6 +191,8 @@ All of this was run on the laptop this project was built on.
 | The C: drive went above 90% during normal use | Alert after 10 minutes, recovery message once it dropped |
 | Start WSL from fully off with the scheduled task | n8n answered after 19 seconds |
 | Open a real game, then close it | Homelab paused, then resumed on its own |
+| Unplug the router's LAN cable, then plug it back in | Alert after 2 minutes, cleared on its own once the cable was back |
+| Read the router with the community `public` or a wrong one | No answer |
 | Open Grafana without signing in | Rejected |
 | Reach the internet from Prometheus | Blocked |
 | Read the n8n database with the statistics account | Denied |

@@ -106,6 +106,15 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
       - --storage.tsdb.retention.size=2GB
+    # Prometheus does not read environment variables in scrape targets, so the router address goes in a file.
+    entrypoint:
+      - sh
+      - -c
+      - printf '[{"targets":["%s"]}]' "$$MIKROTIK_ADDRESS" > /run/targets/mikrotik.json && exec prometheus "$$@"
+      - prometheus
+    environment:
+      MIKROTIK_ADDRESS: ${MIKROTIK_ADDRESS}
+    tmpfs: ["/run/targets:uid=65534,mode=0700"]
     volumes:
       - ./prometheus:/etc/prometheus:ro
       - prometheus_data:/prometheus
@@ -191,6 +200,29 @@ services:
       postgres:
         condition: service_healthy
 
+  # Reads the MikroTik router over SNMP and turns the answers into metrics.
+  snmp-exporter:
+    image: prom/snmp-exporter:${SNMP_EXPORTER_VERSION}
+    restart: always
+    user: "65534:65534"
+    environment:
+      SNMP_COMMUNITY: ${SNMP_COMMUNITY}
+    # The community is written to memory (tmpfs) instead of disk, like the webhook in alertmanager.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        printf 'auths:\n  mikrotik:\n    version: 2\n    community: "%s"\n' "$$SNMP_COMMUNITY" > /run/secrets/auth.yml
+        && exec snmp_exporter "$$@"
+      - snmp_exporter
+    command:
+      - --config.file=/etc/snmp_exporter/mikrotik.yml
+      - --config.file=/run/secrets/auth.yml
+    volumes:
+      - ./snmp/mikrotik.yml:/etc/snmp_exporter/mikrotik.yml:ro
+    tmpfs: ["/run/secrets:uid=65534,mode=0700"]
+    networks: [monitoring, router]
+
   grafana:
     image: grafana/grafana:${GRAFANA_VERSION}
     restart: always
@@ -248,6 +280,8 @@ networks:
     internal: true
   # Internet access for Alertmanager only, to reach Discord.
   alerting:
+  # Access outside Docker for snmp-exporter only, to reach the router.
+  router:
 
 volumes:
   postgres_data:
