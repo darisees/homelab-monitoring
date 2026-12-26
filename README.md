@@ -21,7 +21,7 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 
 ## Architecture
 
-![Architecture: the browser reaches n8n and Grafana through Nginx, Prometheus collects metrics from the exporters, and alerts and the daily summary go to Discord](docs/images/architecture.svg)
+![Architecture: the browser reaches n8n and Grafana through Nginx, a phone reaches Grafana through Tailscale, Prometheus collects metrics from the exporters, alerts and the daily summary go to Discord, and a heartbeat goes to Healthchecks.io](docs/images/architecture.svg)
 
 Each arrow points from the side that opens the connection. postgres-exporter also connects to PostgreSQL, which is left out to keep the diagram readable.
 
