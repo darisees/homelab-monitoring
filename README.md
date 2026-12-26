@@ -52,6 +52,21 @@ docker compose up -d --wait
 
 Keep a copy of `N8N_ENCRYPTION_KEY` from `.env` somewhere safe. Without that key, credentials stored in n8n cannot be decrypted.
 
+### On a new machine, with Ansible
+
+The playbook in `ansible/` does all of this on an Ubuntu machine that has nothing installed yet: it installs Docker, gets the repository, runs `setup.sh`, starts the containers, and checks that n8n and Grafana answer.
+
+```bash
+sudo apt update && sudo apt install -y ansible git
+git clone https://github.com/darisees/homelab-monitoring.git
+cd homelab-monitoring
+ansible-playbook -K -i ansible/inventory.ini ansible/install.yml
+```
+
+`-K` asks for your sudo password. Afterwards, fill in `DISCORD_WEBHOOK_URL`, `HEALTHCHECKS_PING_URL`, and `MIKROTIK_ADDRESS` in `.env` and run the playbook again. It only changes what is missing, so running it more than once is safe. To install on another machine over SSH, change `ansible/inventory.ini`.
+
+The playbook does not copy existing data. To move that too, see [Backup and restore](#backup-and-restore).
+
 ## Running on Windows
 
 WSL shuts down when it is idle, which also stops the containers. These settings in `%USERPROFILE%\.wslconfig` keep it running and limit its memory. Run `wsl --shutdown` once to apply them.
@@ -228,6 +243,8 @@ All of this was run on the laptop this project was built on.
 | Stop a container and wait for the Discord alert | Alert in under 2 minutes, recovery message about 1 minute after it was back |
 | Stop Alertmanager for 11 minutes, with the Healthchecks.io limit set to 10 minutes | Warning in Discord 10 minutes after the last heartbeat, recovery message once it was back |
 | The C: drive went above 90% during normal use | Alert after 10 minutes, recovery message once it dropped |
+| Install on an empty Ubuntu 26.04 with the Ansible playbook | All 12 containers running after 7 minutes and 38 seconds, including downloads |
+| Run the same playbook again | Nothing changed, took 11 seconds |
 | Start WSL from fully off with the scheduled task | n8n answered after 19 seconds |
 | Open a real game, then close it | Homelab paused, then resumed on its own |
 | Unplug the router's LAN cable, then plug it back in | Alert after 2 minutes, cleared on its own once the cable was back |
