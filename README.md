@@ -13,7 +13,7 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 | n8n runner | Runs Code node scripts separately from n8n | Internal |
 | PostgreSQL | Database for n8n | Internal |
 | Backup | Saves the n8n database and files every 24 hours | Internal |
-| Grafana | Dashboard | https://grafana.localhost |
+| Grafana | Dashboard | https://grafana.localhost, and from a phone through Tailscale |
 | Prometheus | Collects metrics and keeps them for 15 days | Internal |
 | node-exporter, cAdvisor, postgres-exporter | Metrics for the laptop, containers, and PostgreSQL | Internal |
 | snmp-exporter | Reads the MikroTik router over SNMP | Internal |
@@ -34,7 +34,7 @@ Each arrow points from the side that opens the connection. postgres-exporter als
 | `alerting` | Alertmanager | Yes, to reach Discord |
 | `router` | snmp-exporter | Yes, to reach the router |
 
-- Ports 80 and 443 are only open on `127.0.0.1`, so other devices cannot reach them.
+- Ports 80, 443, and 8080 are only open on `127.0.0.1`, so other devices cannot reach them directly. Port 8080 leads to Grafana only and is used by [Tailscale](#remote-access-with-tailscale).
 - PostgreSQL is on an internal network. n8n uses an account that is not a superuser, and postgres-exporter uses an account that can only read statistics.
 - Prometheus has no login, so it is only reachable from the monitoring network. n8n is on that network too, so workflows can read metrics from `http://prometheus:9090`.
 - Secrets live in `.env`, which is never committed.
@@ -101,6 +101,30 @@ bash scripts/setup.sh
 docker compose up -d --wait
 docker compose exec postgres sh /docker-entrypoint-initdb.d/20-monitoring.sh
 ```
+
+## Remote access with Tailscale
+
+[Tailscale](https://tailscale.com) connects the laptop and the phone in a private, encrypted network (a tailnet), so Grafana can be opened away from home without opening a port on the router.
+
+```
+Phone > Tailscale > laptop > Nginx (port 8080) > Grafana
+```
+
+1. Install Tailscale on both devices and sign in with the same account.
+2. On the laptop, give the device a neutral name, then share port 8080 inside the tailnet:
+
+```powershell
+tailscale up --hostname=homelab
+tailscale serve --bg --https=443 http://127.0.0.1:8080
+```
+
+The first `serve` command prints a link to turn on HTTPS certificates. After that, `tailscale serve status` shows the address. Serve starts again by itself after a restart. To stop sharing, run `tailscale serve --https=443 off`.
+
+- Only devices signed in to the tailnet can open the address, and Grafana still asks for its own login.
+- n8n is not shared, because it holds credentials.
+- Funnel, which would make the address public, is not used.
+- The device name ends up in a [public certificate log](https://tailscale.com/kb/1153/enabling-https), so do not use a name that says something about you.
+- The laptop has to be on and awake.
 
 ## MikroTik router
 
@@ -193,6 +217,8 @@ All of this was run on the laptop this project was built on.
 | Open a real game, then close it | Homelab paused, then resumed on its own |
 | Unplug the router's LAN cable, then plug it back in | Alert after 2 minutes, cleared on its own once the cable was back |
 | Read the router with the community `public` or a wrong one | No answer |
+| Open Grafana from a phone on mobile data with Tailscale on | Dashboard opened with live data |
+| Turn Tailscale off on the phone | No data could be loaded, and it came back once Tailscale was on again |
 | Open Grafana without signing in | Rejected |
 | Reach the internet from Prometheus | Blocked |
 | Read the n8n database with the statistics account | Denied |
