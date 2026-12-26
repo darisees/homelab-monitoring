@@ -17,7 +17,7 @@ Plan and progress: [project board](https://github.com/users/darisees/projects/2)
 | Prometheus | Collects metrics and keeps them for 15 days | Internal |
 | node-exporter, cAdvisor, postgres-exporter | Metrics for the laptop, containers, and PostgreSQL | Internal |
 | snmp-exporter | Reads the MikroTik router over SNMP | Internal |
-| Alertmanager | Sends alerts to Discord | Internal |
+| Alertmanager | Sends alerts to Discord, and a heartbeat to Healthchecks.io | Internal |
 
 ## Architecture
 
@@ -31,7 +31,7 @@ Each arrow points from the side that opens the connection. postgres-exporter als
 | `database` | PostgreSQL, n8n, Backup, postgres-exporter | No |
 | `runners` | n8n, n8n runner | No |
 | `monitoring` | Prometheus, Alertmanager, Grafana, n8n, exporters, snmp-exporter | No |
-| `alerting` | Alertmanager | Yes, to reach Discord |
+| `alerting` | Alertmanager | Yes, to reach Discord and Healthchecks.io |
 | `router` | snmp-exporter | Yes, to reach the router |
 
 - Ports 80, 443, and 8080 are only open on `127.0.0.1`, so other devices cannot reach them directly. Port 8080 leads to Grafana only and is used by [Tailscale](#remote-access-with-tailscale).
@@ -178,7 +178,21 @@ docker compose start n8n-runner
 
 A problem that is not solved is repeated every 12 hours, except RouterDown, which is repeated every 4 days because the router is not always connected.
 
-Alerts are sent from this same laptop. If the laptop, Prometheus, or Alertmanager is down, no message goes out.
+## When the laptop itself is down
+
+Alerts are sent from this same laptop, so they stop when the laptop, its internet, Prometheus, or Alertmanager is down. [Healthchecks.io](https://healthchecks.io) covers that from the outside:
+
+1. The `Heartbeat` alert in Prometheus always fires on purpose.
+2. Alertmanager passes it on to Healthchecks.io about every 5 minutes. It never goes to Discord.
+3. When the heartbeat stops for too long, Healthchecks.io sends the warning to Discord.
+
+To set it up, create a check on Healthchecks.io with a period of 1 day and a grace time of 1 hour, connect it to Discord, and put its ping URL in `HEALTHCHECKS_PING_URL` in `.env`. Then run `docker compose up -d --wait`.
+
+The warning and the recovery, from a test with a shorter limit of 10 minutes:
+
+![Discord cards from Healthchecks.io: homelab is down, then up again](docs/images/healthchecks-alerts.png)
+
+One day is long on purpose. This laptop is turned off at night and pauses for games, and that should not cause a warning. On a machine that is always on, a few minutes is a better choice.
 
 ## Daily summary
 
@@ -212,6 +226,7 @@ All of this was run on the laptop this project was built on.
 |---|---|
 | Restore a backup into a separate copy and compare row counts | Passed, took 29 seconds |
 | Stop a container and wait for the Discord alert | Alert in under 2 minutes, recovery message about 1 minute after it was back |
+| Stop Alertmanager for 11 minutes, with the Healthchecks.io limit set to 10 minutes | Warning in Discord 10 minutes after the last heartbeat, recovery message once it was back |
 | The C: drive went above 90% during normal use | Alert after 10 minutes, recovery message once it dropped |
 | Start WSL from fully off with the scheduled task | n8n answered after 19 seconds |
 | Open a real game, then close it | Homelab paused, then resumed on its own |
