@@ -1,0 +1,110 @@
+# Sets up the homelab on an Ubuntu machine. Safe to run again: it only changes what is missing.
+#   ansible-playbook -K -i ansible/inventory.ini ansible/install.yml
+- name: Install the homelab
+  hosts: homelab
+  vars:
+    homelab_repo: https://github.com/darisees/homelab-monitoring.git
+    homelab_version: main
+    homelab_dir: "{{ ansible_facts['user_dir'] }}/homelab-monitoring"
+
+  tasks:
+    - name: Check that this is Ubuntu
+      ansible.builtin.assert:
+        that: ansible_facts['distribution'] == 'Ubuntu'
+        fail_msg: This playbook is only written for Ubuntu.
+
+    - name: Install the packages needed below
+      become: true
+      ansible.builtin.apt:
+        name: [ca-certificates, git, openssl, python3-debian]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Add Docker's package repository
+      become: true
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: deb
+        uris: https://download.docker.com/linux/ubuntu
+        suites: "{{ ansible_facts['distribution_release'] }}"
+        components: stable
+        architectures: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+        signed_by: https://download.docker.com/linux/ubuntu/gpg
+      register: docker_repo
+
+    - name: Refresh the package list
+      become: true
+      ansible.builtin.apt:
+        update_cache: true
+      when: docker_repo is changed
+
+    - name: Install Docker Engine and Docker Compose
+      become: true
+      ansible.builtin.apt:
+        name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+
+    - name: Start Docker now and after every restart
+      become: true
+      ansible.builtin.systemd_service:
+        name: docker
+        state: started
+        enabled: true
+
+    # Takes effect the next time this user signs in.
+    - name: Allow this user to run docker without sudo
+      become: true
+      ansible.builtin.user:
+        name: "{{ ansible_facts['user_id'] }}"
+        groups: docker
+        append: true
+
+    - name: Get the repository
+      ansible.builtin.git:
+        repo: "{{ homelab_repo }}"
+        dest: "{{ homelab_dir }}"
+        version: "{{ homelab_version }}"
+
+    # Without this, Docker creates the folder as root and the backup container (user 1000) cannot write to it.
+    - name: Create the backup folder
+      become: true
+      ansible.builtin.file:
+        path: "{{ homelab_dir }}/backups"
+        state: directory
+        owner: "1000"
+        group: "1000"
+        mode: "0700"
+
+    - name: Create the secrets and the HTTPS certificate
+      ansible.builtin.command:
+        cmd: bash scripts/setup.sh
+        chdir: "{{ homelab_dir }}"
+      register: setup
+      changed_when: setup.stdout is search('created|added')
+
+    - name: Start the containers and wait until they are healthy
+      become: true
+      community.docker.docker_compose_v2:
+        project_src: "{{ homelab_dir }}"
+        wait: true
+        wait_timeout: 600
+
+    - name: Check that n8n and Grafana answer through Nginx
+      ansible.builtin.uri:
+        url: "https://127.0.0.1{{ item.path }}"
+        headers:
+          Host: "{{ item.host }}"
+        validate_certs: false
+      register: answer
+      until: answer.status == 200
+      retries: 12
+      delay: 5
+      loop:
+        - { host: n8n.localhost, path: /healthz }
+        - { host: grafana.localhost, path: /api/health }
+
+    - name: Show what is left to do
+      ansible.builtin.debug:
+        msg:
+          - "The homelab is running in {{ homelab_dir }}"
+          - "Fill in DISCORD_WEBHOOK_URL, HEALTHCHECKS_PING_URL, and MIKROTIK_ADDRESS in .env, then run this playbook again."
+          - "Keep a copy of N8N_ENCRYPTION_KEY from .env somewhere safe."
