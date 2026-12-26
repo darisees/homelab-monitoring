@@ -3,6 +3,11 @@
 groups:
   - name: homelab
     rules:
+      # Always fires on purpose. Alertmanager passes it on to Healthchecks.io, which sends a warning
+      # when it stops arriving: the laptop, its internet, Prometheus, or Alertmanager is down.
+      - alert: Heartbeat
+        expr: vector(1)
+
       # absent() returns 1 when the data is missing. The last condition prevents false alarms
       # for every container when cAdvisor itself is what went down.
       # Prometheus and Alertmanager are not listed: if either is down, no alert can be sent.

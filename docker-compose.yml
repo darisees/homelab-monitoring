@@ -125,19 +125,23 @@ services:
       timeout: 5s
       retries: 6
 
-  # Sends alerts from Prometheus to Discord.
+  # Sends alerts from Prometheus to Discord, and a heartbeat to Healthchecks.io.
   alertmanager:
     image: prom/alertmanager:${ALERTMANAGER_VERSION}
     restart: always
     environment:
       TZ: ${TZ}
       DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL}
-    # The webhook is passed to Alertmanager as a file, written to memory (tmpfs) instead of disk.
+      HEALTHCHECKS_PING_URL: ${HEALTHCHECKS_PING_URL:-}
+    # Both URLs are passed to Alertmanager as files, written to memory (tmpfs) instead of disk.
     # Compose secrets are not used because the container is not recreated when .env changes.
     entrypoint:
       - sh
       - -c
-      - printf %s "$$DISCORD_WEBHOOK_URL" > /run/secrets/discord_webhook && exec alertmanager "$$@"
+      - >-
+        printf %s "$$DISCORD_WEBHOOK_URL" > /run/secrets/discord_webhook
+        && printf %s "$$HEALTHCHECKS_PING_URL" > /run/secrets/healthchecks_url
+        && exec alertmanager "$$@"
       - alertmanager
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -280,7 +284,7 @@ networks:
     internal: true
   monitoring:
     internal: true
-  # Internet access for Alertmanager only, to reach Discord.
+  # Internet access for Alertmanager only, to reach Discord and Healthchecks.io.
   alerting:
   # Access outside Docker for snmp-exporter only, to reach the router.
   router:

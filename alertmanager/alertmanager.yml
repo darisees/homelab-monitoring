@@ -10,11 +10,27 @@ route:
   group_interval: 1m
   repeat_interval: 12h
   routes:
+    # Sent about every 5 minutes, and never to Discord. See the rule in prometheus/rules/homelab.yml.
+    - matchers: [alertname = Heartbeat]
+      receiver: heartbeat
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 4m
     # The laptop is often used without the router, so this reminder comes less often.
     - matchers: [alertname = RouterDown]
       repeat_interval: 4d
 
 receivers:
+  - name: heartbeat
+    webhook_configs:
+      # Comes from HEALTHCHECKS_PING_URL in .env, see docker-compose.yml.
+      - url_file: /run/secrets/healthchecks_url
+        # A resolved message would count as a sign of life.
+        send_resolved: false
+        # The default message contains internal addresses.
+        payload:
+          status: alive
+
   - name: discord
     # The generic webhook is used instead of discord_configs, which cannot show columns.
     webhook_configs:
