@@ -80,7 +80,7 @@ memory=4GB
 vmIdleTimeout=-1
 ```
 
-Two optional Task Scheduler tasks, both run in PowerShell from the project folder. The first starts WSL when you sign in, and Docker then starts the containers:
+This optional Task Scheduler task starts WSL when you sign in, and Docker then starts the containers. Run it in PowerShell:
 
 ```powershell
 $login = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
@@ -89,15 +89,7 @@ $start = New-ScheduledTaskAction -Execute conhost.exe -Argument '--headless wsl.
 Register-ScheduledTask 'Homelab - start WSL' -Action $start -Trigger $login -Settings $settings
 ```
 
-The second pauses the homelab while a game is running and resumes it 5 minutes after the game is closed. Change the folders to match your games:
-
-```powershell
-$script = "$PWD\windows\pause-for-games.ps1"
-$watch = New-ScheduledTaskAction -Execute conhost.exe -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`" -GameFolders `"D:\SteamLibrary\steamapps\common;D:\Games`""
-Register-ScheduledTask 'Homelab - pause for games' -Action $watch -Trigger $login -Settings $settings
-```
-
-Pausing shuts down all of WSL, so anything else open in Ubuntu is closed too.
+To free memory while you play a game, use [TuxNap](https://github.com/darisees/TuxNap), which started as a script in this repository. It stops the containers cleanly, shuts WSL down, and brings the same containers back 5 minutes after you close the game. It can also send its notifications to Discord.
 
 ## Monitoring
 
